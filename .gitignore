@@ -3,5 +3,5 @@
 /.build-*
 /.swiftpm
 /dist
-*.xcuserdata
-*.xcworkspace
+xcuserdata/
+*.xcuserdatad
