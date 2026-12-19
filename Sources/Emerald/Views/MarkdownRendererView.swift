@@ -7,7 +7,7 @@ struct MarkdownRendererView: View {
 
     var body: some View {
         let blocks = MarkdownBlockParser.parse(text)
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             ForEach(blocks) { block in
                 blockView(block)
             }
@@ -27,52 +27,25 @@ struct MarkdownRendererView: View {
         case .paragraph(_, let content):
             inlineMarkdownText(content)
                 .font(.body)
-                .lineSpacing(3)
+                .lineSpacing(3.5)
 
         case .codeBlock(_, let language, let code):
             CodeBlockView(language: language, code: code)
 
         case .bulletList(_, let items):
-            VStack(alignment: .leading, spacing: 5) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("•")
-                            .fontWeight(.bold)
-                            .foregroundStyle(.secondary)
-                        inlineMarkdownText(item)
-                            .lineSpacing(2)
-                    }
-                }
-            }
-            .padding(.leading, 4)
+            NativeBulletListCardView(items: items)
+
+        case .checklist(_, let items):
+            NativeChecklistCardView(items: items)
 
         case .orderedList(_, let items):
-            VStack(alignment: .leading, spacing: 5) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("\(item.number).")
-                            .foregroundStyle(.secondary)
-                            .monospacedDigit()
-                        inlineMarkdownText(item.text)
-                            .lineSpacing(2)
-                    }
-                }
-            }
-            .padding(.leading, 4)
+            NativeOrderedListCardView(items: items)
 
         case .blockquote(_, let content):
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(Color.accentColor.opacity(0.6))
-                    .frame(width: 3)
-                inlineMarkdownText(content)
-                    .foregroundStyle(.secondary)
-                    .lineSpacing(2)
-            }
-            .padding(.vertical, 2)
+            NativeCalloutCardView(text: content)
 
-        case .table(_, let headers, let rows):
-            MarkdownTableView(headers: headers, rows: rows)
+        case .table(_, let headers, let alignments, let rows):
+            NativeTableCardView(headers: headers, alignments: alignments, rows: rows)
 
         case .thematicBreak:
             Divider()
@@ -102,7 +75,7 @@ struct MarkdownRendererView: View {
     }
 }
 
-// MARK: - Syntax Highlighted Code Block
+// MARK: - Syntax Highlighted Code Block Card
 
 struct CodeBlockView: View {
     let language: String
@@ -112,9 +85,14 @@ struct CodeBlockView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(language.isEmpty ? "code" : language.lowercased())
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.left.forwardslash.chevron.right")
+                        .font(.caption2)
+                        .foregroundStyle(Color.emeraldAccent)
+                    Text(language.isEmpty ? "code" : language.lowercased())
+                        .font(.caption.monospaced().weight(.medium))
+                        .foregroundStyle(.secondary)
+                }
                 Spacer()
                 Button {
                     NSPasteboard.general.clearContents()
@@ -131,10 +109,10 @@ struct CodeBlockView: View {
                 .foregroundStyle(copied ? Color.emeraldAccent : .secondary)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 7)
-            .background(Color.primary.opacity(0.05))
+            .padding(.vertical, 8)
+            .background(Color.primary.opacity(0.04))
 
-            Divider()
+            Divider().opacity(0.6)
 
             ScrollView(.horizontal, showsIndicators: true) {
                 Text(CodeSyntaxHighlighter.highlight(code: code, language: language))
@@ -144,12 +122,13 @@ struct CodeBlockView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.65))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(Color(nsColor: .textBackgroundColor).opacity(0.75))
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.11), lineWidth: 1)
         )
+        .shadow(color: Color.black.opacity(0.04), radius: 5, y: 1)
     }
 }
 
@@ -197,55 +176,5 @@ enum CodeSyntaxHighlighter {
         }
 
         return result
-    }
-}
-
-// MARK: - Markdown Table
-
-struct MarkdownTableView: View {
-    let headers: [String]
-    let rows: [[String]]
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: true) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 0) {
-                    ForEach(Array(headers.enumerated()), id: \.offset) { idx, header in
-                        Text(header)
-                            .font(.callout.weight(.semibold))
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .frame(minWidth: 100, alignment: .leading)
-                        if idx < headers.count - 1 {
-                            Divider()
-                        }
-                    }
-                }
-                .background(Color.primary.opacity(0.06))
-
-                ForEach(Array(rows.enumerated()), id: \.offset) { rowIdx, row in
-                    Divider()
-                    HStack(spacing: 0) {
-                        ForEach(0..<max(headers.count, row.count), id: \.self) { colIdx in
-                            let cell = colIdx < row.count ? row[colIdx] : ""
-                            Text(cell)
-                                .font(.callout)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .frame(minWidth: 100, alignment: .leading)
-                            if colIdx < max(headers.count, row.count) - 1 {
-                                Divider()
-                            }
-                        }
-                    }
-                    .background(rowIdx.isMultiple(of: 2) ? Color.clear : Color.primary.opacity(0.02))
-                }
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-        )
     }
 }

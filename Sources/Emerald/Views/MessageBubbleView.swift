@@ -331,6 +331,25 @@ struct ToolCallCardView: View {
     let record: ToolCallRecord
 
     @State private var isExpanded = false
+    @State private var showRawJSON = false
+
+    private struct StructuredBankingPreview: Decodable {
+        var headline: String
+        var adviceLine: String
+        var summaryMarkdown: String?
+    }
+
+    private var bankingPreview: StructuredBankingPreview? {
+        guard record.status == .completed,
+              !record.isError,
+              let text = record.resultText,
+              let data = text.data(using: .utf8),
+              let decoded = try? JSONDecoder().decode(StructuredBankingPreview.self, from: data),
+              !decoded.headline.isEmpty else {
+            return nil
+        }
+        return decoded
+    }
 
     private var isAwaitingUserDecision: Bool {
         appState.pendingApprovalToolCallIDs.contains(record.id)
@@ -379,6 +398,36 @@ struct ToolCallCardView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+
+            // Native Banking Summary Banner when a Starling tool returns a structured report
+            if let preview = bankingPreview, !isAwaitingUserDecision {
+                let isShortfall = preview.headline.lowercased().contains("short")
+                    || preview.adviceLine.lowercased().contains("top up")
+                let accent: Color = isShortfall ? .orange : Color.emeraldAccent
+
+                Divider().opacity(0.5)
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: isShortfall ? "exclamationmark.triangle.fill" : "sterlingsign.circle.fill")
+                        .font(.callout)
+                        .foregroundStyle(accent)
+                        .padding(.top, 1)
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(preview.headline)
+                            .font(.callout.weight(.semibold).monospacedDigit())
+                            .foregroundStyle(.primary)
+                        if !preview.adviceLine.isEmpty {
+                            Text(preview.adviceLine)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(accent.opacity(0.06))
+            }
 
             // Approval Bar when waiting on user
             if isAwaitingUserDecision {
@@ -429,45 +478,66 @@ struct ToolCallCardView: View {
             } else if isExpanded {
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Arguments")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    ScrollView(.horizontal, showsIndicators: true) {
-                        Text(prettyJSON(record.argumentsJSON))
-                            .font(.caption.monospaced())
-                            .textSelection(.enabled)
-                            .padding(8)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .background(Color(nsColor: .textBackgroundColor).opacity(0.6))
-                    .clipShape(RoundedRectangle(cornerRadius: 6))
-
-                    if let res = record.resultText {
-                        Text("Result")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                        ScrollView {
-                            Text(res)
+                    if let preview = bankingPreview, let md = preview.summaryMarkdown, !md.isEmpty, !showRawJSON {
+                        HStack {
+                            Text("Formatted Report")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Show Raw JSON") { showRawJSON = true }
+                                .font(.caption2)
+                                .buttonStyle(.borderless)
+                        }
+                        MarkdownRendererView(text: md)
+                    } else {
+                        HStack {
+                            Text("Arguments")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if bankingPreview?.summaryMarkdown != nil {
+                                Button("Show Formatted Report") { showRawJSON = false }
+                                    .font(.caption2)
+                                    .buttonStyle(.borderless)
+                            }
+                        }
+                        ScrollView(.horizontal, showsIndicators: true) {
+                            Text(prettyJSON(record.argumentsJSON))
                                 .font(.caption.monospaced())
-                                .foregroundStyle(record.isError ? .red : .primary)
                                 .textSelection(.enabled)
                                 .padding(8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxHeight: 220)
                         .background(Color(nsColor: .textBackgroundColor).opacity(0.6))
                         .clipShape(RoundedRectangle(cornerRadius: 6))
+
+                        if let res = record.resultText {
+                            Text("Result")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            ScrollView {
+                                Text(res)
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(record.isError ? .red : .primary)
+                                    .textSelection(.enabled)
+                                    .padding(8)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .frame(maxHeight: 220)
+                            .background(Color(nsColor: .textBackgroundColor).opacity(0.6))
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                        }
                     }
                 }
                 .padding(12)
             }
         }
-        .background(Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Color(nsColor: .controlBackgroundColor).opacity(0.75))
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
                 .strokeBorder(
-                    isAwaitingUserDecision ? Color.orange.opacity(0.55) : Color.primary.opacity(0.1),
+                    isAwaitingUserDecision ? Color.orange.opacity(0.55) : Color.primary.opacity(0.11),
                     lineWidth: isAwaitingUserDecision ? 1.5 : 1
                 )
         )

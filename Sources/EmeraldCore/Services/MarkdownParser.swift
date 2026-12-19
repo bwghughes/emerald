@@ -10,14 +10,31 @@ public struct OrderedListItem: Equatable, Sendable {
     }
 }
 
+public struct ChecklistItem: Equatable, Sendable {
+    public var isChecked: Bool
+    public var text: String
+
+    public init(isChecked: Bool, text: String) {
+        self.isChecked = isChecked
+        self.text = text
+    }
+}
+
+public enum MarkdownColumnAlignment: String, Equatable, Sendable {
+    case leading
+    case center
+    case trailing
+}
+
 public enum MarkdownBlock: Equatable, Identifiable, Sendable {
     case heading(id: Int, level: Int, text: String)
     case paragraph(id: Int, text: String)
     case codeBlock(id: Int, language: String, code: String)
     case bulletList(id: Int, items: [String])
+    case checklist(id: Int, items: [ChecklistItem])
     case orderedList(id: Int, items: [OrderedListItem])
     case blockquote(id: Int, text: String)
-    case table(id: Int, headers: [String], rows: [[String]])
+    case table(id: Int, headers: [String], alignments: [MarkdownColumnAlignment], rows: [[String]])
     case thematicBreak(id: Int)
 
     public var id: Int {
@@ -26,9 +43,10 @@ public enum MarkdownBlock: Equatable, Identifiable, Sendable {
         case .paragraph(let id, _): return id
         case .codeBlock(let id, _, _): return id
         case .bulletList(let id, _): return id
+        case .checklist(let id, _): return id
         case .orderedList(let id, _): return id
         case .blockquote(let id, _): return id
-        case .table(let id, _, _): return id
+        case .table(let id, _, _, _): return id
         case .thematicBreak(let id): return id
         }
     }
@@ -89,6 +107,7 @@ public enum MarkdownBlockParser {
             // Table (header | separator | rows)
             if trimmed.contains("|"), i + 1 < lines.count, isTableSeparator(lines[i + 1]) {
                 let headers = splitTableRow(line)
+                let alignments = parseTableAlignments(lines[i + 1], columnCount: headers.count)
                 i += 2
                 var rows: [[String]] = []
                 while i < lines.count {
@@ -97,7 +116,7 @@ public enum MarkdownBlockParser {
                     rows.append(splitTableRow(lines[i]))
                     i += 1
                 }
-                blocks.append(.table(id: allocID(), headers: headers, rows: rows))
+                blocks.append(.table(id: allocID(), headers: headers, alignments: alignments, rows: rows))
                 continue
             }
 
@@ -116,11 +135,28 @@ public enum MarkdownBlockParser {
                 continue
             }
 
+            // Checklist (- [ ] / - [x])
+            if parseChecklistItem(trimmed) != nil {
+                var items: [ChecklistItem] = []
+                while i < lines.count {
+                    let t = lines[i].trimmingCharacters(in: .whitespaces)
+                    if let item = parseChecklistItem(t) {
+                        items.append(item)
+                        i += 1
+                    } else {
+                        break
+                    }
+                }
+                blocks.append(.checklist(id: allocID(), items: items))
+                continue
+            }
+
             // Bullet list
             if isBulletItem(trimmed) != nil {
                 var items: [String] = []
                 while i < lines.count {
                     let t = lines[i].trimmingCharacters(in: .whitespaces)
+                    if parseChecklistItem(t) != nil { break }
                     if let itemText = isBulletItem(t) {
                         items.append(itemText)
                         i += 1
@@ -154,7 +190,8 @@ public enum MarkdownBlockParser {
                 let cur = lines[i]
                 let ct = cur.trimmingCharacters(in: .whitespaces)
                 if ct.isEmpty || ct.hasPrefix("```") || ct.hasPrefix(">")
-                    || parseHeading(ct) != nil || isBulletItem(ct) != nil || parseOrderedItem(ct) != nil
+                    || parseHeading(ct) != nil || parseChecklistItem(ct) != nil
+                    || isBulletItem(ct) != nil || parseOrderedItem(ct) != nil
                     || ct == "---" || ct == "***" || ct == "___" {
                     break
                 }
@@ -181,6 +218,19 @@ public enum MarkdownBlockParser {
         return (hashes, String(rest.dropFirst()).trimmingCharacters(in: .whitespaces))
     }
 
+    private static func parseChecklistItem(_ line: String) -> ChecklistItem? {
+        let prefixes: [(String, Bool)] = [
+            ("- [x] ", true), ("- [X] ", true), ("* [x] ", true), ("* [X] ", true),
+            ("- [ ] ", false), ("* [ ] ", false)
+        ]
+        for (prefix, checked) in prefixes {
+            if line.hasPrefix(prefix) {
+                return ChecklistItem(isChecked: checked, text: String(line.dropFirst(prefix.count)))
+            }
+        }
+        return nil
+    }
+
     private static func isBulletItem(_ line: String) -> String? {
         if line.hasPrefix("- ") || line.hasPrefix("* ") || line.hasPrefix("+ ") {
             return String(line.dropFirst(2))
@@ -203,6 +253,19 @@ public enum MarkdownBlockParser {
         guard trimmed.contains("|"), trimmed.contains("-") else { return false }
         let allowed = CharacterSet(charactersIn: "|-: ")
         return trimmed.unicodeScalars.allSatisfy { allowed.contains($0) }
+    }
+
+    private static func parseTableAlignments(_ separatorLine: String, columnCount: Int) -> [MarkdownColumnAlignment] {
+        let parts = splitTableRow(separatorLine)
+        return (0..<max(columnCount, parts.count)).map { idx in
+            guard idx < parts.count else { return .leading }
+            let token = parts[idx].trimmingCharacters(in: .whitespaces)
+            let startsColon = token.hasPrefix(":")
+            let endsColon = token.hasSuffix(":")
+            if startsColon && endsColon { return .center }
+            if endsColon { return .trailing }
+            return .leading
+        }
     }
 
     private static func splitTableRow(_ line: String) -> [String] {

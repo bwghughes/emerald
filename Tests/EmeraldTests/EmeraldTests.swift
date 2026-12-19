@@ -137,7 +137,7 @@ struct EmeraldTests {
         #expect(roundTripped == configs)
     }
 
-    @Test("MarkdownBlockParser parses headings, code blocks, tables, and lists")
+    @Test("MarkdownBlockParser parses headings, code blocks, aligned tables, checklists, and lists")
     func markdownBlockParser() {
         let md = """
         # Title
@@ -148,18 +148,33 @@ struct EmeraldTests {
         let x = 42
         ```
 
-        | Name | Value |
-        | --- | --- |
-        | A | 1 |
+        | Name | Amount | Status |
+        | :--- | ---: | :---: |
+        | Plusnet | £31.99 | RETRYING |
+
+        - [x] Done task
+        - [ ] Open task
 
         - one
         - two
         """
         let blocks = MarkdownBlockParser.parse(md)
-        #expect(blocks.count == 5)
+        #expect(blocks.count == 6)
         #expect(blocks[0] == .heading(id: 0, level: 1, text: "Title"))
         #expect(blocks[2] == .codeBlock(id: 2, language: "swift", code: "let x = 42"))
-        #expect(blocks[3] == .table(id: 3, headers: ["Name", "Value"], rows: [["A", "1"]]))
+        #expect(blocks[3] == .table(
+            id: 3,
+            headers: ["Name", "Amount", "Status"],
+            alignments: [.leading, .trailing, .center],
+            rows: [["Plusnet", "£31.99", "RETRYING"]]
+        ))
+        #expect(blocks[4] == .checklist(
+            id: 4,
+            items: [
+                ChecklistItem(isChecked: true, text: "Done task"),
+                ChecklistItem(isChecked: false, text: "Open task")
+            ]
+        ))
     }
 
     @Test("PersistenceStore saves and loads settings and conversations")
