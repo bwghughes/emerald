@@ -1,0 +1,284 @@
+import Foundation
+
+// MARK: - URL Normalization
+
+public enum EndpointURLNormalizer {
+    /// Normalizes a user-entered server URL such as:
+    /// - `http://192.168.0.59:8080/status`
+    /// - `http://192.168.0.59:8080/v1/chat/completions`
+    /// - `http://192.168.0.59:8080/v1/`
+    /// - `192.168.0.59:8080`
+    /// into a clean base origin/prefix (`http://192.168.0.59:8080`).
+    public static func normalizeBaseURL(_ raw: String) -> String {
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+
+        if !trimmed.contains("://") {
+            trimmed = "http://" + trimmed
+        }
+
+        while trimmed.hasSuffix("/") {
+            trimmed.removeLast()
+        }
+
+        let suffixesToStrip = [
+            "/v1/chat/completions",
+            "/v1/completions",
+            "/v1/models",
+            "/v1/status",
+            "/chat/completions",
+            "/status",
+            "/v1"
+        ]
+
+        for suffix in suffixesToStrip {
+            if trimmed.lowercased().hasSuffix(suffix) {
+                trimmed = String(trimmed.dropLast(suffix.count))
+                while trimmed.hasSuffix("/") {
+                    trimmed.removeLast()
+                }
+                break
+            }
+        }
+
+        return trimmed
+    }
+
+    public static func apiURL(baseURL: String, path: String) -> URL? {
+        let cleanBase = normalizeBaseURL(baseURL)
+        guard !cleanBase.isEmpty else { return nil }
+        let normalizedPath = path.hasPrefix("/") ? path : "/" + path
+        return URL(string: cleanBase + normalizedPath)
+    }
+
+    public static func chatCompletionsURL(baseURL: String) -> URL? {
+        apiURL(baseURL: baseURL, path: "/v1/chat/completions")
+    }
+
+    public static func modelsURL(baseURL: String) -> URL? {
+        apiURL(baseURL: baseURL, path: "/v1/models")
+    }
+
+    public static func statusAPIURL(baseURL: String) -> URL? {
+        apiURL(baseURL: baseURL, path: "/v1/status")
+    }
+
+    public static func statusWebURL(baseURL: String) -> URL? {
+        apiURL(baseURL: baseURL, path: "/status")
+    }
+}
+
+// MARK: - Endpoint Profiles
+
+public struct EndpointProfile: Identifiable, Codable, Hashable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var baseURL: String
+    public var apiKey: String
+    public var selectedModel: String
+    public var availableModels: [String]
+    public var pollMinillmStatus: Bool
+
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        baseURL: String,
+        apiKey: String = "",
+        selectedModel: String = "",
+        availableModels: [String] = [],
+        pollMinillmStatus: Bool = true
+    ) {
+        self.id = id
+        self.name = name
+        self.baseURL = baseURL
+        self.apiKey = apiKey
+        self.selectedModel = selectedModel
+        self.availableModels = availableModels
+        self.pollMinillmStatus = pollMinillmStatus
+    }
+
+    public var normalizedBaseURL: String {
+        EndpointURLNormalizer.normalizeBaseURL(baseURL)
+    }
+
+    public static let defaultMinillmID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
+
+    public static func defaultMinillm() -> EndpointProfile {
+        EndpointProfile(
+            id: defaultMinillmID,
+            name: "minillm (Local LAN)",
+            baseURL: "http://192.168.0.59:8080",
+            apiKey: "",
+            selectedModel: "Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf",
+            availableModels: ["Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf"],
+            pollMinillmStatus: true
+        )
+    }
+}
+
+// MARK: - System Prompt Presets & Generation Settings
+
+public struct SystemPromptPreset: Identifiable, Codable, Hashable, Sendable {
+    public var id: UUID
+    public var name: String
+    public var prompt: String
+
+    public init(id: UUID = UUID(), name: String, prompt: String) {
+        self.id = id
+        self.name = name
+        self.prompt = prompt
+    }
+
+    public static let defaultPresets: [SystemPromptPreset] = [
+        SystemPromptPreset(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000101")!,
+            name: "Helpful Assistant",
+            prompt: "You are a helpful, accurate, and concise assistant. Use available MCP tools when they help answer the user's request."
+        ),
+        SystemPromptPreset(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000102")!,
+            name: "Software Engineer",
+            prompt: "You are a senior software engineer. Write clean, idiomatic, well-tested code, explain trade-offs clearly, and use available tools to inspect files or verify facts before making claims."
+        ),
+        SystemPromptPreset(
+            id: UUID(uuidString: "00000000-0000-4000-8000-000000000103")!,
+            name: "Concise Researcher",
+            prompt: "You are a precise technical researcher. Answer directly with structured bullet points, cite tool outputs accurately, and clearly state uncertainty when present."
+        )
+    ]
+}
+
+public struct GenerationParameters: Codable, Hashable, Sendable {
+    public var temperature: Double
+    public var topP: Double
+    public var maxTokens: Int?
+    public var maxToolIterations: Int
+
+    public init(
+        temperature: Double = 0.7,
+        topP: Double = 0.95,
+        maxTokens: Int? = nil,
+        maxToolIterations: Int = 12
+    ) {
+        self.temperature = temperature
+        self.topP = topP
+        self.maxTokens = maxTokens
+        self.maxToolIterations = maxToolIterations
+    }
+}
+
+public enum ToolApprovalMode: String, Codable, CaseIterable, Identifiable, Sendable {
+    case askEveryTime = "ask"
+    case autoApproveAll = "auto"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .askEveryTime: return "Ask before running (with Always Allow per tool)"
+        case .autoApproveAll: return "Auto-approve all MCP tools"
+        }
+    }
+}
+
+// MARK: - AppSettings
+
+public struct AppSettings: Codable, Hashable, Sendable {
+    public var endpointProfiles: [EndpointProfile]
+    public var activeProfileID: UUID
+    public var systemPromptPresets: [SystemPromptPreset]
+    public var defaultSystemPromptPresetID: UUID?
+    public var defaultGeneration: GenerationParameters
+    public var showThinkingBlocks: Bool
+    public var expandThinkingByDefault: Bool
+    public var showServerStatusPill: Bool
+    public var statusPollIntervalSeconds: Double
+    public var globalToolApprovalMode: ToolApprovalMode
+    /// Set of `"serverName::toolName"` strings explicitly always-allowed by the user.
+    public var alwaysAllowedTools: Set<String>
+    public var bots: [BotConfig]
+    public var selectedBotID: UUID
+
+    public init(
+        endpointProfiles: [EndpointProfile] = [EndpointProfile.defaultMinillm()],
+        activeProfileID: UUID = EndpointProfile.defaultMinillmID,
+        systemPromptPresets: [SystemPromptPreset] = SystemPromptPreset.defaultPresets,
+        defaultSystemPromptPresetID: UUID? = SystemPromptPreset.defaultPresets.first?.id,
+        defaultGeneration: GenerationParameters = GenerationParameters(),
+        showThinkingBlocks: Bool = true,
+        expandThinkingByDefault: Bool = false,
+        showServerStatusPill: Bool = true,
+        statusPollIntervalSeconds: Double = 3.0,
+        globalToolApprovalMode: ToolApprovalMode = .askEveryTime,
+        alwaysAllowedTools: Set<String> = [],
+        bots: [BotConfig] = BotConfig.defaultBots(),
+        selectedBotID: UUID = BotConfig.generalBotID
+    ) {
+        self.endpointProfiles = endpointProfiles
+        self.activeProfileID = activeProfileID
+        self.systemPromptPresets = systemPromptPresets
+        self.defaultSystemPromptPresetID = defaultSystemPromptPresetID
+        self.defaultGeneration = defaultGeneration
+        self.showThinkingBlocks = showThinkingBlocks
+        self.expandThinkingByDefault = expandThinkingByDefault
+        self.showServerStatusPill = showServerStatusPill
+        self.statusPollIntervalSeconds = statusPollIntervalSeconds
+        self.globalToolApprovalMode = globalToolApprovalMode
+        self.alwaysAllowedTools = alwaysAllowedTools
+        self.bots = bots
+        self.selectedBotID = selectedBotID
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let defaultSettings = AppSettings()
+        self.endpointProfiles = try c.decodeIfPresent([EndpointProfile].self, forKey: .endpointProfiles) ?? defaultSettings.endpointProfiles
+        self.activeProfileID = try c.decodeIfPresent(UUID.self, forKey: .activeProfileID) ?? defaultSettings.activeProfileID
+        self.systemPromptPresets = try c.decodeIfPresent([SystemPromptPreset].self, forKey: .systemPromptPresets) ?? defaultSettings.systemPromptPresets
+        self.defaultSystemPromptPresetID = try c.decodeIfPresent(UUID.self, forKey: .defaultSystemPromptPresetID) ?? defaultSettings.defaultSystemPromptPresetID
+        self.defaultGeneration = try c.decodeIfPresent(GenerationParameters.self, forKey: .defaultGeneration) ?? defaultSettings.defaultGeneration
+        self.showThinkingBlocks = try c.decodeIfPresent(Bool.self, forKey: .showThinkingBlocks) ?? defaultSettings.showThinkingBlocks
+        self.expandThinkingByDefault = try c.decodeIfPresent(Bool.self, forKey: .expandThinkingByDefault) ?? defaultSettings.expandThinkingByDefault
+        self.showServerStatusPill = try c.decodeIfPresent(Bool.self, forKey: .showServerStatusPill) ?? defaultSettings.showServerStatusPill
+        self.statusPollIntervalSeconds = try c.decodeIfPresent(Double.self, forKey: .statusPollIntervalSeconds) ?? defaultSettings.statusPollIntervalSeconds
+        self.globalToolApprovalMode = try c.decodeIfPresent(ToolApprovalMode.self, forKey: .globalToolApprovalMode) ?? defaultSettings.globalToolApprovalMode
+        self.alwaysAllowedTools = try c.decodeIfPresent(Set<String>.self, forKey: .alwaysAllowedTools) ?? []
+        var loadedBots = try c.decodeIfPresent([BotConfig].self, forKey: .bots) ?? BotConfig.defaultBots()
+        if !loadedBots.contains(where: { $0.kind == .general }) {
+            loadedBots.insert(BotConfig.defaultGeneralBot(), at: 0)
+        }
+        if !loadedBots.contains(where: { $0.kind == .banking }) {
+            loadedBots.append(BotConfig.defaultBankingBot())
+        }
+        self.bots = loadedBots
+        self.selectedBotID = try c.decodeIfPresent(UUID.self, forKey: .selectedBotID) ?? BotConfig.generalBotID
+    }
+
+    public var activeBot: BotConfig {
+        bots.first(where: { $0.id == selectedBotID })
+            ?? bots.first
+            ?? BotConfig.defaultGeneralBot()
+    }
+
+    public var bankingBot: BotConfig? {
+        bots.first(where: { $0.kind == .banking })
+    }
+
+    public var activeProfile: EndpointProfile {
+        endpointProfiles.first(where: { $0.id == activeProfileID })
+            ?? endpointProfiles.first
+            ?? EndpointProfile.defaultMinillm()
+    }
+
+    public var defaultSystemPrompt: String {
+        if let presetID = defaultSystemPromptPresetID,
+           let preset = systemPromptPresets.first(where: { $0.id == presetID }) {
+            return preset.prompt
+        }
+        return systemPromptPresets.first?.prompt ?? ""
+    }
+
+    public static func toolPermissionKey(serverName: String, toolName: String) -> String {
+        "\(serverName)::\(toolName)"
+    }
+}

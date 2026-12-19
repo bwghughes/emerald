@@ -1,0 +1,181 @@
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+import EmeraldCore
+
+struct MainView: View {
+    @Environment(AppState.self) private var appState
+
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var showInspector = false
+    @FocusState private var isSearchFocused: Bool
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            SidebarView(isSearchFocused: $isSearchFocused)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 260, max: 340)
+        } detail: {
+            ChatView()
+                .inspector(isPresented: $showInspector) {
+                    ChatInspectorView()
+                        .inspectorColumnWidth(min: 250, ideal: 290, max: 360)
+                }
+        }
+        .navigationTitle(appState.selectedConversation?.title ?? "Emerald")
+        .toolbar {
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    _ = appState.createNewConversation()
+                } label: {
+                    Label("New Chat", systemImage: "square.and.pencil")
+                }
+                .help("New Chat (⌘N)")
+            }
+
+            ToolbarItem(placement: .principal) {
+                EndpointAndModelPicker()
+            }
+
+            ToolbarItemGroup(placement: .primaryAction) {
+                if appState.settings.showServerStatusPill {
+                    ServerStatusPillButton()
+                }
+
+                Menu {
+                    Button {
+                        exportSelected(markdown: true)
+                    } label: {
+                        Label("Export as Markdown...", systemImage: "doc.richtext")
+                    }
+                    Button {
+                        exportSelected(markdown: false)
+                    } label: {
+                        Label("Export as JSON...", systemImage: "curlybraces")
+                    }
+                } label: {
+                    Label("Export", systemImage: "square.and.arrow.up")
+                }
+                .help("Export Conversation")
+
+                Button {
+                    withAnimation {
+                        showInspector.toggle()
+                    }
+                } label: {
+                    Label("Chat Options", systemImage: "sidebar.right")
+                }
+                .help("Toggle Chat Inspector (System Prompt, Parameters, MCP)")
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .emeraldFocusSearch)) { _ in
+            isSearchFocused = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .emeraldToggleInspector)) { _ in
+            withAnimation {
+                showInspector.toggle()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .emeraldExportMarkdown)) { _ in
+            exportSelected(markdown: true)
+        }
+        .sheet(isPresented: Binding(
+            get: { appState.botSettingsSheetTargetID != nil },
+            set: { if !$0 { appState.botSettingsSheetTargetID = nil } }
+        )) {
+            if let targetID = appState.botSettingsSheetTargetID {
+                BotSettingsSheet(botID: targetID)
+                    .environment(appState)
+            }
+        }
+    }
+
+    private func exportSelected(markdown: Bool) {
+        guard let conv = appState.selectedConversation else { return }
+        let panel = NSSavePanel()
+        let safeTitle = conv.title
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: ":", with: "-")
+        if markdown {
+            panel.nameFieldStringValue = "\(safeTitle).md"
+            panel.allowedContentTypes = [UTType(filenameExtension: "md") ?? .plainText]
+        } else {
+            panel.nameFieldStringValue = "\(safeTitle).json"
+            panel.allowedContentTypes = [.json]
+        }
+        if panel.runModal() == .OK, let url = panel.url {
+            let text = markdown ? conv.exportMarkdown() : appState.exportConversationJSON(conv)
+            try? text.write(to: url, atomically: true, encoding: .utf8)
+        }
+    }
+}
+
+private struct EndpointAndModelPicker: View {
+    @Environment(AppState.self) private var appState
+
+    var body: some View {
+        let activeProfile = appState.settings.activeProfile
+        let currentModel = appState.effectiveModel(for: appState.selectedConversation)
+
+        Menu {
+            Section("Endpoint Profiles") {
+                ForEach(appState.settings.endpointProfiles) { profile in
+                    Button {
+                        appState.selectActiveProfile(id: profile.id)
+                    } label: {
+                        HStack {
+                            Text(profile.name)
+                            if profile.id == activeProfile.id {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            }
+
+            if !activeProfile.availableModels.isEmpty {
+                Section("Models on \(activeProfile.name)") {
+                    ForEach(activeProfile.availableModels, id: \.self) { model in
+                        Button {
+                            appState.selectModelForActiveProfile(model)
+                        } label: {
+                            HStack {
+                                Text(model.replacingOccurrences(of: ".gguf", with: ""))
+                                if model == currentModel {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            Button {
+                Task { await appState.refreshModelsForActiveProfile(silent: false) }
+            } label: {
+                Label("Refresh Models from /v1/models", systemImage: "arrow.clockwise")
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "cpu")
+                    .font(.caption)
+                    .foregroundStyle(Color.emeraldAccent)
+                Text(currentModel.replacingOccurrences(of: ".gguf", with: ""))
+                    .font(.callout.weight(.medium))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: 260)
+                Image(systemName: "chevron.down")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Color.primary.opacity(0.05))
+            .clipShape(RoundedRectangle(cornerRadius: 7))
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+    }
+}

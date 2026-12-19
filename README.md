@@ -1,0 +1,39 @@
+# Emerald
+
+Native macOS SwiftUI chat app with full **Model Context Protocol (MCP)** integration and built-in support for **minillm** (`http://192.168.0.59:8080`) and any OpenAI-compatible server.
+
+## Features
+
+- **Configurable Endpoints (`Settings → Models & Endpoints`)**:
+  - Pre-configured with **minillm** (`http://192.168.0.59:8080`).
+  - Supports multiple saved OpenAI-compatible endpoint profiles with optional API keys.
+  - Auto-discovers models from `/v1/models` with manual model override.
+  - Smart URL normalization (pasting `/status`, `/v1`, or `/v1/chat/completions` automatically resolves cleanly).
+- **Live minillm Telemetry & Reasoning**:
+  - Live toolbar status pill and detail popover backed by `/v1/status` (decode tok/s, context window, prompt cache hit rate, memory footprint, queue state, and one-click link to `/status`). Gracefully falls back for non-minillm OpenAI endpoints.
+  - Collapsible **Thinking** blocks for `reasoning_content` / `<think>` tokens and per-message `tok/s` & cache metrics.
+- **Full MCP Client (`Settings → MCP Servers`)**:
+  - Supports both **stdio** (local subprocess commands like `npx`, `uvx`, `python3`, binaries) and **Streamable HTTP / SSE** servers.
+  - Exposes **Tools** (agentic tool-calling loop with inline Allow Once / Always Allow / Deny approval cards + global/per-server auto-approve), **Resources** (picker to attach into messages), and **Prompts** (picker + argument form).
+  - Dual editing modes: native Settings UI **and** Claude-Desktop-compatible `mcpServers` JSON editor.
+- **Built-in Bots & Starling Bank MCP (`LHS Sidebar → Bots → Banking`)**:
+  - Dedicated **Bots** section on the left-hand sidebar (`General`, **Banking**, plus custom bots).
+  - Bundled **`StarlingMCPServer`** built with the official **Swift MCP SDK 1.0** (`modelcontextprotocol/swift-sdk`) and Apple **`FoundationModels.Generable` / `FoundationModels.Tool`**, implementing the Pot Watch PRD (read-only Starling API v2, integer-pence math, `Europe/London` calendar + gov.uk England & Wales bank holidays, 14 Dec `RETRYING` fix, payday roll, arrears, watch-list, bills calendar, 15-second digest, and local bill rules — no emailing).
+  - **Banking Bot Settings**: stores your read-only Starling Bank Personal Access Token strictly in **macOS Keychain** (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, never written to disk JSON), with watched Space name, payday day/override, sandbox toggle, and live Starling connection test.
+- **Native macOS Chat UX**:
+  - Persistent local history (`~/Library/Application Support/Emerald/`), sidebar search (`⌘K`), rename, delete, and Markdown/JSON export (`⇧⌘E`).
+  - Streaming Markdown with syntax-highlighted copyable code blocks and tables.
+  - Local file attachments (drag-and-drop or file picker), editable system prompt presets, per-chat parameter/MCP inspector (`⌥⌘I`), message edit-and-rerun, and regenerate.
+
+## Build & Run
+
+```bash
+# Build dist/Emerald.app (release) and launch it
+./scripts/run.sh
+
+# Or build only
+./scripts/build-app.sh release
+
+# Run unit & live stdio MCP integration tests
+SDKROOT=/Library/Developer/CommandLineTools/SDKs/MacOSX26.sdk swift test
+```

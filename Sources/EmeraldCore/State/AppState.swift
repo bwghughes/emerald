@@ -1,0 +1,865 @@
+import Foundation
+import Observation
+
+public enum ToolApprovalDecision: Sendable {
+    case allowOnce
+    case alwaysAllow
+    case deny
+}
+
+@MainActor
+@Observable
+public final class AppState {
+    public let store: PersistenceStore
+    public let llmClient: LLMClient
+    public let mcpManager: MCPManager
+
+    public var settings: AppSettings
+    public var conversations: [Conversation] = []
+    public var selectedConversationID: UUID?
+    public var searchQuery: String = ""
+
+    // Streaming & Tool Approval state
+    public private(set) var isGenerating: Bool = false
+    public var pendingApprovalToolCallIDs: Set<String> = []
+    public var draftAttachments: [ChatAttachment] = []
+    public var composerText: String = ""
+    public var transientBannerError: String?
+
+    // Server telemetry
+    public private(set) var telemetryState: ServerTelemetryState = .unknown
+    public private(set) var isRefreshingModels: Bool = false
+
+    // Bot UI & Starling Keychain state
+    public var botSettingsSheetTargetID: UUID?
+    public private(set) var starlingTokenConfiguredByBotID: [UUID: Bool] = [:]
+
+    private var generationTask: Task<Void, Never>?
+    private var telemetryTask: Task<Void, Never>?
+    private var approvalContinuations: [String: CheckedContinuation<ToolApprovalDecision, Never>] = [:]
+
+    public init(store: PersistenceStore = PersistenceStore()) {
+        self.store = store
+        self.llmClient = LLMClient()
+        self.mcpManager = MCPManager(store: store)
+        self.settings = store.loadSettings()
+        self.conversations = store.loadConversations()
+        refreshKeychainTokenFlags()
+
+        if let first = conversationsForBot(settings.activeBot).first {
+            self.selectedConversationID = first.id
+        } else {
+            let initial = createConversationModel(for: settings.activeBot)
+            self.conversations.insert(initial, at: 0)
+            self.selectedConversationID = initial.id
+            try? store.saveConversation(initial)
+        }
+    }
+
+    // MARK: - Lifecycle
+
+    public func startBackgroundServices() {
+        startTelemetryPolling()
+        Task {
+            await refreshModelsForActiveProfile(silent: true)
+            await syncManagedBotMCPServers()
+            await mcpManager.connectAllEnabled()
+        }
+    }
+
+    public func shutdown() async {
+        stopGeneration()
+        telemetryTask?.cancel()
+        await mcpManager.disconnectAll()
+    }
+
+    // MARK: - Computed Helpers
+
+    public var selectedConversationIndex: Int? {
+        guard let id = selectedConversationID else { return nil }
+        return conversations.firstIndex(where: { $0.id == id })
+    }
+
+    public var selectedConversation: Conversation? {
+        guard let idx = selectedConversationIndex else { return nil }
+        return conversations[idx]
+    }
+
+    public var activeBot: BotConfig {
+        settings.activeBot
+    }
+
+    public func conversationsForBot(_ bot: BotConfig) -> [Conversation] {
+        conversations.filter { conv in
+            if bot.kind == .general {
+                return conv.botID == nil || conv.botID == bot.id
+            }
+            return conv.botID == bot.id
+        }
+    }
+
+    public var filteredConversations: [Conversation] {
+        let scoped = conversationsForBot(activeBot)
+        let q = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return scoped }
+        return scoped.filter { conv in
+            if conv.title.lowercased().contains(q) { return true }
+            return conv.messages.contains { $0.content.lowercased().contains(q) }
+        }
+    }
+
+    public func selectBot(id: UUID) {
+        guard settings.bots.contains(where: { $0.id == id }) else { return }
+        if isGenerating {
+            stopGeneration()
+        }
+        settings.selectedBotID = id
+        saveSettings()
+
+        let bot = settings.activeBot
+        if let existing = conversationsForBot(bot).first {
+            selectedConversationID = existing.id
+        } else {
+            _ = createNewConversation()
+        }
+    }
+
+    public func hasStarlingToken(for botID: UUID) -> Bool {
+        starlingTokenConfiguredByBotID[botID] ?? KeychainStore.hasSecret(account: KeychainStore.starlingTokenKey(for: botID))
+    }
+
+    public func starlingTokenMaskedPreview(for botID: UUID) -> String? {
+        KeychainStore.maskedPreview(account: KeychainStore.starlingTokenKey(for: botID))
+    }
+
+    public func refreshKeychainTokenFlags() {
+        var flags: [UUID: Bool] = [:]
+        for bot in settings.bots where bot.kind == .banking {
+            flags[bot.id] = KeychainStore.hasSecret(account: KeychainStore.starlingTokenKey(for: bot.id))
+        }
+        starlingTokenConfiguredByBotID = flags
+    }
+
+    public func saveStarlingToken(_ token: String, for botID: UUID) async throws {
+        let account = KeychainStore.starlingTokenKey(for: botID)
+        try KeychainStore.saveSecret(token, account: account)
+        refreshKeychainTokenFlags()
+        await syncManagedBotMCPServers()
+    }
+
+    public func clearStarlingToken(for botID: UUID) async {
+        KeychainStore.deleteSecret(account: KeychainStore.starlingTokenKey(for: botID))
+        refreshKeychainTokenFlags()
+        await syncManagedBotMCPServers()
+    }
+
+    public func syncManagedBotMCPServers() async {
+        for bot in settings.bots where bot.kind == .banking {
+            let serverName = bot.managedMCPServerName ?? BotConfig.starlingMCPServerName
+            guard let binaryPath = MCPManager.locateBundledBinary(named: "StarlingMCPServer") else {
+                await mcpManager.removeManagedServer(named: serverName)
+                continue
+            }
+            let starling = bot.starlingSettings ?? StarlingBotSettings()
+            let token = KeychainStore.readSecret(account: KeychainStore.starlingTokenKey(for: bot.id)) ?? ""
+
+            var env: [String: String] = [
+                "STARLING_API_BASE_URL": starling.apiBaseURL,
+                "STARLING_WATCHED_SPACE": starling.watchedSpaceName,
+                "STARLING_PAYDAY_DAY": String(starling.paydayDay),
+                "STARLING_RULES_PATH": store.baseDirectory.appendingPathComponent("starling_rules.json").path
+            ]
+            if !starling.paydayOverride.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                env["STARLING_PAYDAY_OVERRIDE"] = starling.paydayOverride.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            if !token.isEmpty {
+                env["STARLING_ACCESS_TOKEN"] = token
+            }
+
+            let config = MCPServerConfig(
+                name: serverName,
+                enabled: !token.isEmpty,
+                transport: .stdio,
+                command: binaryPath,
+                args: [],
+                env: env,
+                approvalOverride: starling.autoApproveReadOnlyTools ? .autoApprove : .inheritGlobal
+            )
+            await mcpManager.upsertManagedServer(config)
+        }
+    }
+
+    public func testStarlingConnection(for botID: UUID) async -> Result<String, Error> {
+        await syncManagedBotMCPServers()
+        let bot = settings.bots.first(where: { $0.id == botID })
+        let serverName = bot?.managedMCPServerName ?? BotConfig.starlingMCPServerName
+        guard mcpManager.serverState(named: serverName)?.connectionState.isConnected == true else {
+            let label = mcpManager.serverState(named: serverName)?.connectionState.label ?? "Not connected"
+            return .failure(NSError(
+                domain: "Emerald.Banking",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Starling MCP server is not connected (\(label)). Make sure your Starling PAT is saved."]
+            ))
+        }
+        do {
+            let res = try await mcpManager.callTool(
+                serverName: serverName,
+                toolName: "check_starling_connection",
+                argumentsJSON: "{}"
+            )
+            if res.isError {
+                return .failure(NSError(
+                    domain: "Emerald.Banking",
+                    code: 2,
+                    userInfo: [NSLocalizedDescriptionKey: res.text]
+                ))
+            }
+            return .success(res.text)
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    public func updateBot(_ updated: BotConfig) async {
+        if let idx = settings.bots.firstIndex(where: { $0.id == updated.id }) {
+            settings.bots[idx] = updated
+        } else {
+            settings.bots.append(updated)
+        }
+        saveSettings()
+        if updated.kind == .banking {
+            await syncManagedBotMCPServers()
+        }
+    }
+
+    public func deleteCustomBot(id: UUID) {
+        guard let bot = settings.bots.first(where: { $0.id == id }), bot.kind == .custom else { return }
+        settings.bots.removeAll { $0.id == id }
+        if settings.selectedBotID == id {
+            settings.selectedBotID = BotConfig.generalBotID
+        }
+        saveSettings()
+    }
+
+    public func effectiveProfile(for conversation: Conversation?) -> EndpointProfile {
+        if let pid = conversation?.endpointProfileID,
+           let match = settings.endpointProfiles.first(where: { $0.id == pid }) {
+            return match
+        }
+        return settings.activeProfile
+    }
+
+    public func effectiveModel(for conversation: Conversation?) -> String {
+        if let override = conversation?.modelOverride, !override.isEmpty {
+            return override
+        }
+        let profile = effectiveProfile(for: conversation)
+        if !profile.selectedModel.isEmpty {
+            return profile.selectedModel
+        }
+        return profile.availableModels.first ?? "default"
+    }
+
+    public func effectiveGeneration(for conversation: Conversation?) -> GenerationParameters {
+        conversation?.generationOverride ?? settings.defaultGeneration
+    }
+
+    // MARK: - Settings Persistence & Profiles
+
+    public func saveSettings() {
+        try? store.saveSettings(settings)
+    }
+
+    public func selectActiveProfile(id: UUID) {
+        settings.activeProfileID = id
+        saveSettings()
+        Task {
+            await pollTelemetryOnce()
+            await refreshModelsForActiveProfile(silent: true)
+        }
+    }
+
+    public func selectModelForActiveProfile(_ model: String) {
+        if let idx = settings.endpointProfiles.firstIndex(where: { $0.id == settings.activeProfileID }) {
+            settings.endpointProfiles[idx].selectedModel = model
+            if !settings.endpointProfiles[idx].availableModels.contains(model), !model.isEmpty {
+                settings.endpointProfiles[idx].availableModels.append(model)
+            }
+            saveSettings()
+        }
+        if let cIdx = selectedConversationIndex {
+            conversations[cIdx].modelOverride = nil
+            persistConversation(at: cIdx)
+        }
+    }
+
+    public func refreshModels(for profileID: UUID, silent: Bool = false) async -> Result<[String], Error> {
+        guard let idx = settings.endpointProfiles.firstIndex(where: { $0.id == profileID }) else {
+            return .failure(LLMClientError.invalidURL("Profile not found"))
+        }
+        isRefreshingModels = true
+        defer { isRefreshingModels = false }
+
+        do {
+            let models = try await llmClient.fetchModels(profile: settings.endpointProfiles[idx])
+            if let currentIdx = settings.endpointProfiles.firstIndex(where: { $0.id == profileID }) {
+                settings.endpointProfiles[currentIdx].availableModels = models
+                if settings.endpointProfiles[currentIdx].selectedModel.isEmpty, let first = models.first {
+                    settings.endpointProfiles[currentIdx].selectedModel = first
+                }
+                saveSettings()
+            }
+            return .success(models)
+        } catch {
+            if !silent {
+                transientBannerError = "Failed to fetch models: \(error.localizedDescription)"
+            }
+            return .failure(error)
+        }
+    }
+
+    public func refreshModelsForActiveProfile(silent: Bool = false) async {
+        _ = await refreshModels(for: settings.activeProfileID, silent: silent)
+    }
+
+    // MARK: - Telemetry Polling
+
+    public func startTelemetryPolling() {
+        telemetryTask?.cancel()
+        telemetryTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.pollTelemetryOnce()
+                let interval = max(1.5, self.settings.statusPollIntervalSeconds)
+                try? await Task.sleep(nanoseconds: UInt64(interval * 1_000_000_000))
+            }
+        }
+    }
+
+    public func pollTelemetryOnce() async {
+        let profile = effectiveProfile(for: selectedConversation)
+        let state = await llmClient.fetchServerTelemetry(profile: profile)
+        self.telemetryState = state
+
+        // Auto-populate model name from minillm /v1/status if profile has none selected yet
+        if case .minillmOnline(let status) = state,
+           let modelName = status.model ?? status.engine?.model,
+           !modelName.isEmpty,
+           let idx = settings.endpointProfiles.firstIndex(where: { $0.id == profile.id }) {
+            if settings.endpointProfiles[idx].selectedModel.isEmpty {
+                settings.endpointProfiles[idx].selectedModel = modelName
+                if !settings.endpointProfiles[idx].availableModels.contains(modelName) {
+                    settings.endpointProfiles[idx].availableModels.insert(modelName, at: 0)
+                }
+                saveSettings()
+            }
+        }
+    }
+
+    // MARK: - Conversations CRUD
+
+    private func createConversationModel(for bot: BotConfig? = nil) -> Conversation {
+        let targetBot = bot ?? activeBot
+        return Conversation(
+            botID: targetBot.id,
+            title: "New Chat",
+            systemPrompt: targetBot.kind == .general ? settings.defaultSystemPrompt : targetBot.systemPrompt,
+            systemPromptPresetID: targetBot.kind == .general ? settings.defaultSystemPromptPresetID : nil
+        )
+    }
+
+    @discardableResult
+    public func createNewConversation() -> Conversation {
+        if isGenerating {
+            stopGeneration()
+        }
+        let conv = createConversationModel(for: activeBot)
+        conversations.insert(conv, at: 0)
+        selectedConversationID = conv.id
+        draftAttachments.removeAll()
+        try? store.saveConversation(conv)
+        return conv
+    }
+
+    public func deleteConversation(id: UUID) {
+        if selectedConversationID == id && isGenerating {
+            stopGeneration()
+        }
+        conversations.removeAll { $0.id == id }
+        store.deleteConversation(id: id)
+        if selectedConversationID == id {
+            if let first = conversationsForBot(activeBot).first {
+                selectedConversationID = first.id
+            } else {
+                _ = createNewConversation()
+            }
+        }
+    }
+
+    public func renameConversation(id: UUID, newTitle: String) {
+        let trimmed = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let idx = conversations.firstIndex(where: { $0.id == id }) else { return }
+        conversations[idx].title = trimmed
+        conversations[idx].updatedAt = Date()
+        persistConversation(at: idx)
+    }
+
+    public func updateSelectedConversation(_ mutate: (inout Conversation) -> Void) {
+        guard let idx = selectedConversationIndex else { return }
+        mutate(&conversations[idx])
+        conversations[idx].updatedAt = Date()
+        persistConversation(at: idx)
+    }
+
+    public func exportConversationJSON(_ conversation: Conversation) -> String {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(conversation),
+              let str = String(data: data, encoding: .utf8) else {
+            return "{}"
+        }
+        return str
+    }
+
+    private func persistConversation(at index: Int) {
+        guard conversations.indices.contains(index) else { return }
+        try? store.saveConversation(conversations[index])
+    }
+
+    // MARK: - Attachments & MCP Resources / Prompts
+
+    public func attachLocalFile(url: URL) {
+        let maxBytes = 512 * 1024 // 512 KB text limit
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+
+        do {
+            let data = try Data(contentsOf: url)
+            if data.count > maxBytes {
+                transientBannerError = "File '\(url.lastPathComponent)' is larger than 512 KB."
+                return
+            }
+            guard let text = String(data: data, encoding: .utf8)
+                    ?? String(data: data, encoding: .isoLatin1) else {
+                transientBannerError = "Could not read '\(url.lastPathComponent)' as text."
+                return
+            }
+            let att = ChatAttachment(
+                kind: .localFile,
+                name: url.lastPathComponent,
+                source: url.path,
+                content: text
+            )
+            draftAttachments.append(att)
+        } catch {
+            transientBannerError = "Failed to read file: \(error.localizedDescription)"
+        }
+    }
+
+    public func attachMCPResource(_ resource: MCPResource) async {
+        do {
+            let (text, mime) = try await mcpManager.readResource(
+                serverName: resource.serverName,
+                uri: resource.uri
+            )
+            let att = ChatAttachment(
+                kind: .mcpResource,
+                name: resource.name,
+                source: resource.uri,
+                serverName: resource.serverName,
+                mimeType: mime ?? resource.mimeType,
+                content: text
+            )
+            draftAttachments.append(att)
+        } catch {
+            transientBannerError = "Failed to read MCP resource: \(error.localizedDescription)"
+        }
+    }
+
+    public func removeDraftAttachment(id: UUID) {
+        draftAttachments.removeAll { $0.id == id }
+    }
+
+    public func applyMCPPrompt(_ prompt: MCPPrompt, arguments: [String: String], sendImmediately: Bool = false) async {
+        do {
+            let messages = try await mcpManager.getPrompt(
+                serverName: prompt.serverName,
+                name: prompt.name,
+                arguments: arguments
+            )
+            let combined = messages.map(\.text).joined(separator: "\n\n")
+            guard !combined.isEmpty else { return }
+            if sendImmediately {
+                composerText = combined
+                sendCurrentComposer()
+            } else {
+                if composerText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    composerText = combined
+                } else {
+                    composerText += "\n\n" + combined
+                }
+            }
+        } catch {
+            transientBannerError = "Failed to fetch MCP prompt: \(error.localizedDescription)"
+        }
+    }
+
+    // MARK: - Chat Sending, Editing, Regenerating & Tool Loop
+
+    public func sendCurrentComposer() {
+        let text = composerText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty || !draftAttachments.isEmpty else { return }
+        guard !isGenerating else { return }
+
+        let attachmentsToSend = draftAttachments
+        composerText = ""
+        draftAttachments = []
+
+        if selectedConversationIndex == nil {
+            _ = createNewConversation()
+        }
+        guard let convID = selectedConversationID,
+              let convIdx = conversations.firstIndex(where: { $0.id == convID }) else { return }
+
+        let userMsg = ChatMessage(role: .user, content: text, attachments: attachmentsToSend)
+        conversations[convIdx].messages.append(userMsg)
+        conversations[convIdx].updatedAt = Date()
+
+        if conversations[convIdx].title == "New Chat" {
+            let titleSource = text.isEmpty ? (attachmentsToSend.first?.name ?? "New Chat") : text
+            let singleLine = titleSource.replacingOccurrences(of: "\n", with: " ")
+            conversations[convIdx].title = String(singleLine.prefix(48))
+        }
+
+        persistConversation(at: convIdx)
+        sortConversationsToTop(id: convID)
+        startAssistantLoop(conversationID: convID)
+    }
+
+    public func editAndRerunUserMessage(messageID: UUID, newContent: String) {
+        guard !isGenerating,
+              let convID = selectedConversationID,
+              let convIdx = conversations.firstIndex(where: { $0.id == convID }),
+              let msgIdx = conversations[convIdx].messages.firstIndex(where: { $0.id == messageID }),
+              conversations[convIdx].messages[msgIdx].role == .user else { return }
+
+        let trimmed = newContent.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty || !conversations[convIdx].messages[msgIdx].attachments.isEmpty else { return }
+
+        conversations[convIdx].messages[msgIdx].content = trimmed
+        // Truncate everything after this edited user message
+        if msgIdx + 1 < conversations[convIdx].messages.count {
+            conversations[convIdx].messages.removeSubrange((msgIdx + 1)...)
+        }
+        conversations[convIdx].updatedAt = Date()
+        persistConversation(at: convIdx)
+        startAssistantLoop(conversationID: convID)
+    }
+
+    public func regenerateFromAssistantMessage(messageID: UUID) {
+        guard !isGenerating,
+              let convID = selectedConversationID,
+              let convIdx = conversations.firstIndex(where: { $0.id == convID }),
+              let msgIdx = conversations[convIdx].messages.firstIndex(where: { $0.id == messageID }) else { return }
+
+        // Walk back to just after the most recent user message before or at msgIdx
+        var cutIndex = msgIdx
+        while cutIndex > 0 && conversations[convIdx].messages[cutIndex - 1].role != .user {
+            cutIndex -= 1
+        }
+        conversations[convIdx].messages.removeSubrange(cutIndex...)
+        conversations[convIdx].updatedAt = Date()
+        persistConversation(at: convIdx)
+        startAssistantLoop(conversationID: convID)
+    }
+
+    public func stopGeneration() {
+        generationTask?.cancel()
+        generationTask = nil
+        for (id, cont) in approvalContinuations {
+            pendingApprovalToolCallIDs.remove(id)
+            cont.resume(returning: .deny)
+        }
+        approvalContinuations.removeAll()
+        isGenerating = false
+    }
+
+    public func resolveToolApproval(toolCallID: String, decision: ToolApprovalDecision) {
+        pendingApprovalToolCallIDs.remove(toolCallID)
+        if let cont = approvalContinuations.removeValue(forKey: toolCallID) {
+            cont.resume(returning: decision)
+        }
+    }
+
+    private func sortConversationsToTop(id: UUID) {
+        guard let idx = conversations.firstIndex(where: { $0.id == id }), idx > 0 else { return }
+        let conv = conversations.remove(at: idx)
+        conversations.insert(conv, at: 0)
+    }
+
+    private func startAssistantLoop(conversationID: UUID) {
+        transientBannerError = nil
+        isGenerating = true
+
+        generationTask = Task { [weak self] in
+            guard let self else { return }
+            defer {
+                self.isGenerating = false
+                self.generationTask = nil
+            }
+
+            let generationParams = self.effectiveGeneration(for: self.conversation(by: conversationID))
+            let maxIterations = max(1, generationParams.maxToolIterations)
+
+            for _ in 0..<maxIterations {
+                if Task.isCancelled { break }
+                guard let conv = self.conversation(by: conversationID) else { break }
+
+                let profile = self.effectiveProfile(for: conv)
+                let model = self.effectiveModel(for: conv)
+                let tools = self.mcpManager.activeTools(excluding: conv.disabledMCPServers)
+
+                let assistantMsg = ChatMessage(role: .assistant, content: "", reasoning: "", modelUsed: model)
+                let assistantMsgID = assistantMsg.id
+                self.appendMessage(assistantMsg, to: conversationID)
+
+                let historyForRequest = conv.messages // excludes the newly appended empty assistantMsg
+
+                var completedToolCalls: [StreamedToolCall] = []
+                var streamFailed = false
+
+                let stream = self.llmClient.streamChatCompletion(
+                    profile: profile,
+                    model: model,
+                    systemPrompt: conv.systemPrompt,
+                    messages: historyForRequest,
+                    tools: tools,
+                    generation: generationParams
+                )
+
+                do {
+                    for try await event in stream {
+                        if Task.isCancelled { break }
+                        switch event {
+                        case .contentDelta(let delta):
+                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                                msg.content += delta
+                            }
+                        case .reasoningDelta(let delta):
+                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                                msg.reasoning += delta
+                            }
+                        case .toolCallsUpdated(let streamedCalls):
+                            let records = self.makeToolCallRecords(from: streamedCalls)
+                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                                msg.toolCalls = records
+                            }
+                        case .metricsUpdated(let metrics):
+                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                                msg.metrics = metrics
+                            }
+                        case .finished(_, let toolCalls, let metrics):
+                            completedToolCalls = toolCalls
+                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                                if let m = metrics { msg.metrics = m }
+                                if !toolCalls.isEmpty {
+                                    msg.toolCalls = self.makeToolCallRecords(from: toolCalls)
+                                }
+                            }
+                        }
+                    }
+                } catch is CancellationError {
+                    streamFailed = true
+                } catch let err as LLMClientError where err.errorDescription == LLMClientError.cancelled.errorDescription {
+                    streamFailed = true
+                } catch {
+                    streamFailed = true
+                    self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                        msg.errorMessage = error.localizedDescription
+                    }
+                }
+
+                self.persistConversation(id: conversationID)
+
+                if streamFailed || Task.isCancelled || completedToolCalls.isEmpty {
+                    break
+                }
+
+                // Execute tool calls (with approval checks) and append tool result messages
+                let records = self.makeToolCallRecords(from: completedToolCalls)
+                for (tcIdx, record) in records.enumerated() {
+                    if Task.isCancelled { break }
+
+                    let decision = await self.obtainApproval(for: record)
+                    if Task.isCancelled { break }
+
+                    if decision == .alwaysAllow {
+                        let key = AppSettings.toolPermissionKey(serverName: record.serverName, toolName: record.toolName)
+                        self.settings.alwaysAllowedTools.insert(key)
+                        self.saveSettings()
+                    }
+
+                    if decision == .deny {
+                        let denialText = "Tool call denied by user."
+                        self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
+                            tc.status = .denied
+                            tc.resultText = denialText
+                            tc.isError = true
+                        }
+                        self.appendMessage(
+                            ChatMessage(
+                                role: .tool,
+                                content: denialText,
+                                toolCallID: record.id,
+                                toolName: record.qualifiedName
+                            ),
+                            to: conversationID
+                        )
+                        continue
+                    }
+
+                    self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
+                        tc.status = .running
+                    }
+
+                    let start = Date()
+                    do {
+                        let result = try await self.mcpManager.callTool(
+                            serverName: record.serverName,
+                            toolName: record.toolName,
+                            argumentsJSON: record.argumentsJSON
+                        )
+                        let elapsed = Date().timeIntervalSince(start) * 1000.0
+                        self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
+                            tc.status = result.isError ? .failed : .completed
+                            tc.resultText = result.text
+                            tc.isError = result.isError
+                            tc.durationMs = elapsed
+                        }
+                        self.appendMessage(
+                            ChatMessage(
+                                role: .tool,
+                                content: result.text.isEmpty ? "(empty tool result)" : result.text,
+                                toolCallID: record.id,
+                                toolName: record.qualifiedName
+                            ),
+                            to: conversationID
+                        )
+                    } catch {
+                        let elapsed = Date().timeIntervalSince(start) * 1000.0
+                        let errText = "Error executing tool: \(error.localizedDescription)"
+                        self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
+                            tc.status = .failed
+                            tc.resultText = errText
+                            tc.isError = true
+                            tc.durationMs = elapsed
+                        }
+                        self.appendMessage(
+                            ChatMessage(
+                                role: .tool,
+                                content: errText,
+                                toolCallID: record.id,
+                                toolName: record.qualifiedName
+                            ),
+                            to: conversationID
+                        )
+                    }
+                }
+
+                self.persistConversation(id: conversationID)
+            }
+        }
+    }
+
+    private func obtainApproval(for record: ToolCallRecord) async -> ToolApprovalDecision {
+        // 1. Check server-specific override first
+        if let serverCfg = mcpManager.serverConfig(named: record.serverName) {
+            switch serverCfg.approvalOverride {
+            case .autoApprove:
+                return .allowOnce
+            case .alwaysAsk:
+                break
+            case .inheritGlobal:
+                if settings.globalToolApprovalMode == .autoApproveAll {
+                    return .allowOnce
+                }
+            }
+        } else if settings.globalToolApprovalMode == .autoApproveAll {
+            return .allowOnce
+        }
+
+        // 2. Check per-tool Always Allow set
+        let permKey = AppSettings.toolPermissionKey(serverName: record.serverName, toolName: record.toolName)
+        if settings.alwaysAllowedTools.contains(permKey) {
+            return .allowOnce
+        }
+
+        // 3. Suspend and wait for user click in UI
+        pendingApprovalToolCallIDs.insert(record.id)
+        return await withCheckedContinuation { continuation in
+            approvalContinuations[record.id] = continuation
+        }
+    }
+
+    private func makeToolCallRecords(from streamed: [StreamedToolCall]) -> [ToolCallRecord] {
+        streamed.map { sc in
+            if let tool = mcpManager.tool(forQualifiedName: sc.name) {
+                return ToolCallRecord(
+                    id: sc.id,
+                    qualifiedName: sc.name,
+                    serverName: tool.serverName,
+                    toolName: tool.name,
+                    argumentsJSON: sc.arguments.isEmpty ? "{}" : sc.arguments,
+                    status: .awaitingApproval
+                )
+            }
+            // Fallback split on `__`
+            let parts = sc.name.components(separatedBy: "__")
+            let srv = parts.count >= 2 ? parts[0] : "unknown"
+            let tName = parts.count >= 2 ? parts.dropFirst().joined(separator: "__") : sc.name
+            return ToolCallRecord(
+                id: sc.id,
+                qualifiedName: sc.name,
+                serverName: srv,
+                toolName: tName,
+                argumentsJSON: sc.arguments.isEmpty ? "{}" : sc.arguments,
+                status: .awaitingApproval
+            )
+        }
+    }
+
+    private func conversation(by id: UUID) -> Conversation? {
+        conversations.first(where: { $0.id == id })
+    }
+
+    private func appendMessage(_ msg: ChatMessage, to conversationID: UUID) {
+        guard let idx = conversations.firstIndex(where: { $0.id == conversationID }) else { return }
+        conversations[idx].messages.append(msg)
+        conversations[idx].updatedAt = Date()
+    }
+
+    private func mutateMessage(id: UUID, in conversationID: UUID, _ mutate: (inout ChatMessage) -> Void) {
+        guard let cIdx = conversations.firstIndex(where: { $0.id == conversationID }),
+              let mIdx = conversations[cIdx].messages.firstIndex(where: { $0.id == id }) else { return }
+        mutate(&conversations[cIdx].messages[mIdx])
+    }
+
+    private func updateToolCall(
+        at tcIndex: Int,
+        in messageID: UUID,
+        conversationID: UUID,
+        _ mutate: (inout ToolCallRecord) -> Void
+    ) {
+        mutateMessage(id: messageID, in: conversationID) { msg in
+            guard msg.toolCalls.indices.contains(tcIndex) else { return }
+            mutate(&msg.toolCalls[tcIndex])
+        }
+    }
+
+    private func persistConversation(id: UUID) {
+        guard let idx = conversations.firstIndex(where: { $0.id == id }) else { return }
+        persistConversation(at: idx)
+    }
+}

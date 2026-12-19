@@ -1,0 +1,414 @@
+import SwiftUI
+import AppKit
+import EmeraldCore
+
+struct BotsSettingsView: View {
+    @Environment(AppState.self) private var appState
+    @State var selectedBotID: UUID?
+
+    init(initialBotID: UUID? = nil) {
+        _selectedBotID = State(initialValue: initialBotID)
+    }
+
+    var body: some View {
+        HSplitView {
+            // Left: Bots list
+            VStack(spacing: 0) {
+                List(selection: $selectedBotID) {
+                    ForEach(appState.settings.bots) { bot in
+                        HStack(spacing: 8) {
+                            Image(systemName: bot.iconName)
+                                .font(.callout)
+                                .foregroundStyle(Color.emeraldAccent)
+                                .frame(width: 20)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(bot.name)
+                                    .font(.callout.weight(.medium))
+                                Text(bot.subtitle)
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer()
+                            if bot.kind == .banking {
+                                Circle()
+                                    .fill(bankingDotColor(for: bot))
+                                    .frame(width: 7, height: 7)
+                            }
+                        }
+                        .padding(.vertical, 3)
+                        .tag(bot.id)
+                    }
+                }
+                .listStyle(.inset)
+
+                Divider()
+
+                HStack(spacing: 8) {
+                    Button {
+                        addCustomBot()
+                    } label: {
+                        Image(systemName: "plus")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Add Custom Bot")
+
+                    Button {
+                        if let id = selectedBotID {
+                            appState.deleteCustomBot(id: id)
+                            selectedBotID = appState.settings.bots.first?.id
+                        }
+                    } label: {
+                        Image(systemName: "minus")
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(!canDeleteSelected)
+                    .help("Delete Custom Bot")
+
+                    Spacer()
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+            }
+            .frame(minWidth: 195, idealWidth: 215, maxWidth: 245)
+
+            // Right: Selected Bot editor
+            if let bot = selectedBot {
+                BotDetailEditorView(bot: bot)
+                    .id(bot.id)
+            } else {
+                ContentUnavailableView("Select a Bot", systemImage: "cpu")
+            }
+        }
+        .onAppear {
+            if selectedBotID == nil {
+                selectedBotID = appState.settings.bankingBot?.id ?? appState.settings.bots.first?.id
+            }
+        }
+    }
+
+    private var selectedBot: BotConfig? {
+        guard let id = selectedBotID else { return nil }
+        return appState.settings.bots.first(where: { $0.id == id })
+    }
+
+    private var canDeleteSelected: Bool {
+        selectedBot?.kind == .custom
+    }
+
+    private func bankingDotColor(for bot: BotConfig) -> Color {
+        let srvName = bot.managedMCPServerName ?? BotConfig.starlingMCPServerName
+        if appState.mcpManager.serverState(named: srvName)?.connectionState.isConnected == true {
+            return Color.emeraldAccent
+        }
+        return appState.hasStarlingToken(for: bot.id) ? .orange : .secondary.opacity(0.4)
+    }
+
+    private func addCustomBot() {
+        let newBot = BotConfig(
+            kind: .custom,
+            name: "Custom Bot",
+            subtitle: "Specialized assistant",
+            iconName: "sparkles",
+            systemPrompt: "You are a specialized assistant."
+        )
+        Task {
+            await appState.updateBot(newBot)
+            selectedBotID = newBot.id
+        }
+    }
+}
+
+struct BotSettingsSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppState.self) private var appState
+    let botID: UUID
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Bot Settings")
+                    .font(.headline)
+                Spacer()
+                Button("Done") { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.emeraldAccent)
+                    .controlSize(.small)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+
+            Divider()
+
+            BotsSettingsView(initialBotID: botID)
+        }
+        .frame(width: 760, height: 580)
+    }
+}
+
+// MARK: - Bot Detail Editor
+
+private struct BotDetailEditorView: View {
+    @Environment(AppState.self) private var appState
+    let bot: BotConfig
+
+    @State private var name: String
+    @State private var subtitle: String
+    @State private var iconName: String
+    @State private var systemPrompt: String
+
+    // Starling Banking settings
+    @State private var watchedSpaceName: String
+    @State private var paydayDay: Int
+    @State private var paydayOverride: String
+    @State private var useSandbox: Bool
+    @State private var autoApproveReadOnlyTools: Bool
+
+    // Starling PAT (ephemeral input, saved strictly to macOS Keychain)
+    @State private var tokenDraft: String = ""
+    @State private var tokenFeedback: String?
+    @State private var tokenFeedbackIsError: Bool = false
+    @State private var isTestingStarling: Bool = false
+    @State private var testResultText: String?
+    @State private var testSucceeded: Bool?
+
+    init(bot: BotConfig) {
+        self.bot = bot
+        _name = State(initialValue: bot.name)
+        _subtitle = State(initialValue: bot.subtitle)
+        _iconName = State(initialValue: bot.iconName)
+        _systemPrompt = State(initialValue: bot.systemPrompt)
+
+        let s = bot.starlingSettings ?? StarlingBotSettings()
+        _watchedSpaceName = State(initialValue: s.watchedSpaceName)
+        _paydayDay = State(initialValue: s.paydayDay)
+        _paydayOverride = State(initialValue: s.paydayOverride)
+        _useSandbox = State(initialValue: s.useSandbox)
+        _autoApproveReadOnlyTools = State(initialValue: s.autoApproveReadOnlyTools)
+    }
+
+    var body: some View {
+        Form {
+            if bot.kind == .banking {
+                starlingTokenSection
+                starlingPotWatchSection
+            }
+
+            Section("Bot Identity & Instructions") {
+                TextField("Bot Name", text: $name)
+                    .disabled(bot.kind == .general)
+                TextField("Subtitle", text: $subtitle)
+                if bot.kind == .custom {
+                    TextField("SF Symbol Icon", text: $iconName)
+                        .font(.body.monospaced())
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("System Prompt")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextEditor(text: $systemPrompt)
+                        .font(.callout)
+                        .frame(height: 110)
+                        .padding(4)
+                        .background(Color(nsColor: .textBackgroundColor))
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.12)))
+                }
+
+                HStack {
+                    Spacer()
+                    Button("Save Bot Settings") {
+                        saveBotConfig()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.emeraldAccent)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    // MARK: - Starling API Token Section (Keychain-Only)
+
+    @ViewBuilder
+    private var starlingTokenSection: some View {
+        let hasToken = appState.hasStarlingToken(for: bot.id)
+        let masked = appState.starlingTokenMaskedPreview(for: bot.id)
+        let srvName = bot.managedMCPServerName ?? BotConfig.starlingMCPServerName
+        let runtime = appState.mcpManager.serverState(named: srvName)
+
+        Section {
+            HStack(spacing: 8) {
+                Image(systemName: hasToken ? "lock.shield.fill" : "key.fill")
+                    .foregroundStyle(hasToken ? Color.emeraldAccent : .orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(hasToken ? "Starling API Token Stored in macOS Keychain" : "Starling Bank API Token Required")
+                        .font(.callout.weight(.medium))
+                    if let masked {
+                        Text("Device-only Keychain (no iCloud sync) · \(masked)")
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("Paste a read-only Personal Access Token from the Starling Developer Portal.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                if hasToken {
+                    Button("Remove", role: .destructive) {
+                        Task {
+                            await appState.clearStarlingToken(for: bot.id)
+                            tokenDraft = ""
+                            tokenFeedback = "Token removed from Keychain."
+                            tokenFeedbackIsError = false
+                            testResultText = nil
+                        }
+                    }
+                    .controlSize(.small)
+                }
+            }
+
+            HStack(spacing: 8) {
+                SecureField(hasToken ? "Paste new token to replace existing..." : "Paste Starling Bank Personal Access Token...", text: $tokenDraft)
+                    .textFieldStyle(.roundedBorder)
+                Button("Save Token") {
+                    saveToken()
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.emeraldAccent)
+                .disabled(tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+
+            if let fb = tokenFeedback {
+                Label(fb, systemImage: tokenFeedbackIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(tokenFeedbackIsError ? .red : Color.emeraldAccent)
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    runStarlingConnectionTest()
+                } label: {
+                    if isTestingStarling {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("Test Starling Connection", systemImage: "checkmark.shield")
+                    }
+                }
+                .disabled(!hasToken || isTestingStarling)
+
+                if let runtime {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(runtime.connectionState.isConnected ? Color.emeraldAccent : .orange)
+                            .frame(width: 7, height: 7)
+                        Text(runtime.connectionState.isConnected
+                             ? "Starling MCP connected (\(runtime.tools.count) tools)"
+                             : runtime.connectionState.label)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Spacer()
+
+                Button("Starling Developer Portal") {
+                    if let url = URL(string: "https://developer.starlingbank.com/personal/list") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+                .buttonStyle(.link)
+                .font(.caption)
+            }
+
+            if let res = testResultText {
+                ScrollView {
+                    Text(res)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(testSucceeded == true ? Color.primary : Color.red)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 110)
+                .padding(8)
+                .background(Color(nsColor: .textBackgroundColor))
+                .clipShape(RoundedRectangle(cornerRadius: 6))
+            }
+
+            Text("Read-only scopes needed: account:read, balance:read, transaction:read, mandate:read, space:read, savings-goal:read, standing-order-own:read. Emerald never moves money or edits mandates.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Starling Bank API Token")
+        }
+    }
+
+    // MARK: - Pot Watch Settings
+
+    private var starlingPotWatchSection: some View {
+        Section("Pot Watch Configuration") {
+            TextField("Watched Bills Space Name", text: $watchedSpaceName)
+            Stepper("Usual Payday Day: \(paydayDay)th of month", value: $paydayDay, in: 1...31)
+            TextField("Next Payday Override (optional YYYY-MM-DD)", text: $paydayOverride)
+                .font(.body.monospaced())
+            Toggle("Auto-approve read-only Starling MCP tools", isOn: $autoApproveReadOnlyTools)
+            Toggle("Use Starling Sandbox API (api-sandbox.starlingbank.com)", isOn: $useSandbox)
+        }
+    }
+
+    private func saveToken() {
+        let toSave = tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !toSave.isEmpty else { return }
+        Task {
+            do {
+                try await appState.saveStarlingToken(toSave, for: bot.id)
+                tokenDraft = ""
+                tokenFeedback = "Saved to macOS Keychain & connected Starling MCP server."
+                tokenFeedbackIsError = false
+            } catch {
+                tokenFeedback = error.localizedDescription
+                tokenFeedbackIsError = true
+            }
+        }
+    }
+
+    private func saveBotConfig() {
+        var updated = bot
+        updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? bot.name : name
+        updated.subtitle = subtitle
+        updated.iconName = iconName
+        updated.systemPrompt = systemPrompt
+        if bot.kind == .banking {
+            updated.starlingSettings = StarlingBotSettings(
+                watchedSpaceName: watchedSpaceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Monthly Bills" : watchedSpaceName,
+                paydayDay: paydayDay,
+                paydayOverride: paydayOverride.trimmingCharacters(in: .whitespacesAndNewlines),
+                useSandbox: useSandbox,
+                autoApproveReadOnlyTools: autoApproveReadOnlyTools
+            )
+        }
+        Task {
+            await appState.updateBot(updated)
+        }
+    }
+
+    private func runStarlingConnectionTest() {
+        isTestingStarling = true
+        testResultText = nil
+        saveBotConfig()
+        Task {
+            let result = await appState.testStarlingConnection(for: bot.id)
+            isTestingStarling = false
+            switch result {
+            case .success(let text):
+                testSucceeded = true
+                testResultText = text
+            case .failure(let error):
+                testSucceeded = false
+                testResultText = error.localizedDescription
+            }
+        }
+    }
+}
