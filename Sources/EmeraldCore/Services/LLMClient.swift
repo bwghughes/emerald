@@ -6,6 +6,7 @@ public enum LLMClientError: LocalizedError, Sendable {
     case invalidURL(String)
     case httpError(statusCode: Int, body: String)
     case decodingError(String)
+    case localNetworkBlocked(host: String)
     case cancelled
 
     public var errorDescription: String? {
@@ -20,6 +21,8 @@ public enum LLMClientError: LocalizedError, Sendable {
             return "Server returned HTTP \(code): \(trimmed.prefix(400))"
         case .decodingError(let msg):
             return "Failed to decode server response: \(msg)"
+        case .localNetworkBlocked(let host):
+            return "macOS blocked local network access to \(host). Enable Emerald in System Settings → Privacy & Security → Local Network, then retry."
         case .cancelled:
             return "Generation stopped."
         }
@@ -410,7 +413,13 @@ public final class LLMClient: Sendable {
         req.cachePolicy = .reloadIgnoringLocalCacheData
         applyAuth(to: &req, apiKey: profile.apiKey)
 
-        let (data, response) = try await telemetrySession.data(for: req)
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await telemetrySession.data(for: req)
+        } catch {
+            throw Self.mapNetworkError(error, url: url)
+        }
         guard let http = response as? HTTPURLResponse else {
             throw LLMClientError.decodingError("Non-HTTP response")
         }
@@ -441,11 +450,14 @@ public final class LLMClient: Sendable {
                     return .minillmOnline(status)
                 }
             } catch {
-                // Fall through to check /v1/models or report offline
+                let mapped = Self.mapNetworkError(error, url: statusURL)
+                if case .localNetworkBlocked = mapped as? LLMClientError {
+                    return .offline(mapped.localizedDescription)
+                }
                 if (error as NSError).code == NSURLErrorCannotConnectToHost ||
                     (error as NSError).code == NSURLErrorTimedOut ||
                     (error as NSError).code == NSURLErrorNotConnectedToInternet {
-                    return .offline(error.localizedDescription)
+                    return .offline(mapped.localizedDescription)
                 }
             }
         }
@@ -548,7 +560,13 @@ public final class LLMClient: Sendable {
                     applyAuth(to: &req, apiKey: profile.apiKey)
                     req.httpBody = try JSONEncoder().encode(body)
 
-                    let (bytes, response) = try await session.bytes(for: req)
+                    let bytes: URLSession.AsyncBytes
+                    let response: URLResponse
+                    do {
+                        (bytes, response) = try await session.bytes(for: req)
+                    } catch {
+                        throw Self.mapNetworkError(error, url: url)
+                    }
                     guard let http = response as? HTTPURLResponse else {
                         throw LLMClientError.decodingError("Invalid HTTP response")
                     }
@@ -605,5 +623,29 @@ public final class LLMClient: Sendable {
         if !trimmed.isEmpty {
             request.setValue("Bearer \(trimmed)", forHTTPHeaderField: "Authorization")
         }
+    }
+
+    public static func isLocalNetworkHost(_ host: String) -> Bool {
+        let h = host.lowercased()
+        if h.hasSuffix(".local") { return true }
+        if h.hasPrefix("192.168.") || h.hasPrefix("10.") { return true }
+        if h.hasPrefix("172.") {
+            let parts = h.split(separator: ".")
+            if parts.count >= 2, let second = Int(parts[1]), (16...31).contains(second) {
+                return true
+            }
+        }
+        return false
+    }
+
+    private static func mapNetworkError(_ error: Error, url: URL) -> Error {
+        let nsErr = error as NSError
+        if nsErr.domain == NSURLErrorDomain,
+           nsErr.code == NSURLErrorNotConnectedToInternet,
+           let host = url.host,
+           isLocalNetworkHost(host) {
+            return LLMClientError.localNetworkBlocked(host: host)
+        }
+        return error
     }
 }

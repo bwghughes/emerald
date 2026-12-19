@@ -165,6 +165,8 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
     <string>15.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Emerald connects to local LLM servers (such as minillm) and local MCP servers on your network.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>
@@ -175,5 +177,10 @@ cat > "${CONTENTS_DIR}/Info.plist" <<'PLIST'
 </dict>
 </plist>
 PLIST
+
+if command -v codesign >/dev/null 2>&1; then
+  echo "==> Signing ${APP_BUNDLE} (ad-hoc, binding Info.plist)..."
+  codesign --force --deep --sign - "${APP_BUNDLE}"
+fi
 
 echo "==> Built ${APP_BUNDLE}"

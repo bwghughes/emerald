@@ -103,16 +103,27 @@ struct ServerStatusPopoverView: View {
                 }
 
             case .offline(let reason):
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 8) {
                     Label("Server Unreachable", systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
                         .font(.callout.weight(.medium))
                     Text(reason)
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    SettingsLink {
-                        Text("Check Endpoint Settings...")
+                    HStack(spacing: 12) {
+                        SettingsLink {
+                            Text("Endpoint Settings...")
+                                .font(.caption)
+                        }
+                        if reason.localizedCaseInsensitiveContains("Local Network") {
+                            Button("Open Local Network Settings") {
+                                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork") {
+                                    NSWorkspace.shared.open(url)
+                                }
+                            }
+                            .buttonStyle(.link)
                             .font(.caption)
+                        }
                     }
                 }
 
