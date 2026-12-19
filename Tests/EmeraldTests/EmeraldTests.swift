@@ -199,6 +199,41 @@ struct EmeraldTests {
         #expect(loadedConvs.first?.title == "Test Chat")
     }
 
+    @Test("Apple On-Device Foundation Model profile is pre-configured and bridges MCP JSON schemas")
+    func appleFoundationModelProfileAndToolBridge() throws {
+        let defaults = AppSettings()
+        let onDevice = try #require(defaults.endpointProfiles.first(where: { $0.providerKind == .appleFoundationModel }))
+        #expect(onDevice.isOnDevice == true)
+
+        // Verify availability check returns a valid state without crashing
+        let availability = OnDeviceFoundationModelClient.checkAvailability()
+        switch availability {
+        case .onDeviceOnline, .offline:
+            break
+        default:
+            Issue.record("Unexpected availability state: \(availability)")
+        }
+
+        if #available(macOS 26.0, *) {
+            let sampleTool = MCPTool(
+                serverName: "starling-banking",
+                name: "get_pot_forecast",
+                description: "Forecast bills pot to payday",
+                inputSchema: .object([
+                    "type": .string("object"),
+                    "properties": .object([
+                        "watchedSpaceName": .object(["type": .string("string"), "description": .string("Space name")]),
+                        "paydayDay": .object(["type": .string("integer")]),
+                        "forceRefresh": .object(["type": .string("boolean")])
+                    ]),
+                    "required": .array([.string("watchedSpaceName")])
+                ])
+            )
+            let bridged = try DynamicMCPFoundationTool(mcpTool: sampleTool) { _, _ in "ok" }
+            #expect(bridged.name == "starling-banking__get_pot_forecast")
+        }
+    }
+
     @Test("Live stdio MCP client discovers and invokes tools, resources, and prompts")
     func stdioMCPClientEndToEnd() async throws {
         let mockServerScript = """

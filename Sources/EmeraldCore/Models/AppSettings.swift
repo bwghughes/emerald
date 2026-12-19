@@ -70,9 +70,24 @@ public enum EndpointURLNormalizer {
 
 // MARK: - Endpoint Profiles
 
+public enum EndpointProviderKind: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
+    case openAICompatible = "openai"
+    case appleFoundationModel = "apple_foundation_model"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .openAICompatible: return "OpenAI-Compatible Server"
+        case .appleFoundationModel: return "Apple Foundation Model (On-Device)"
+        }
+    }
+}
+
 public struct EndpointProfile: Identifiable, Codable, Hashable, Sendable {
     public var id: UUID
     public var name: String
+    public var providerKind: EndpointProviderKind
     public var baseURL: String
     public var apiKey: String
     public var selectedModel: String
@@ -82,7 +97,8 @@ public struct EndpointProfile: Identifiable, Codable, Hashable, Sendable {
     public init(
         id: UUID = UUID(),
         name: String,
-        baseURL: String,
+        providerKind: EndpointProviderKind = .openAICompatible,
+        baseURL: String = "",
         apiKey: String = "",
         selectedModel: String = "",
         availableModels: [String] = [],
@@ -90,6 +106,7 @@ public struct EndpointProfile: Identifiable, Codable, Hashable, Sendable {
     ) {
         self.id = id
         self.name = name
+        self.providerKind = providerKind
         self.baseURL = baseURL
         self.apiKey = apiKey
         self.selectedModel = selectedModel
@@ -97,22 +114,57 @@ public struct EndpointProfile: Identifiable, Codable, Hashable, Sendable {
         self.pollMinillmStatus = pollMinillmStatus
     }
 
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(UUID.self, forKey: .id)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.providerKind = try c.decodeIfPresent(EndpointProviderKind.self, forKey: .providerKind) ?? .openAICompatible
+        self.baseURL = try c.decodeIfPresent(String.self, forKey: .baseURL) ?? ""
+        self.apiKey = try c.decodeIfPresent(String.self, forKey: .apiKey) ?? ""
+        self.selectedModel = try c.decodeIfPresent(String.self, forKey: .selectedModel) ?? ""
+        self.availableModels = try c.decodeIfPresent([String].self, forKey: .availableModels) ?? []
+        self.pollMinillmStatus = try c.decodeIfPresent(Bool.self, forKey: .pollMinillmStatus) ?? true
+    }
+
+    public var isOnDevice: Bool {
+        providerKind == .appleFoundationModel
+    }
+
     public var normalizedBaseURL: String {
-        EndpointURLNormalizer.normalizeBaseURL(baseURL)
+        isOnDevice ? "on-device://apple-intelligence" : EndpointURLNormalizer.normalizeBaseURL(baseURL)
     }
 
     public static let defaultMinillmID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
+    public static let defaultAppleFoundationID = UUID(uuidString: "00000000-0000-4000-8000-000000000002")!
 
     public static func defaultMinillm() -> EndpointProfile {
         EndpointProfile(
             id: defaultMinillmID,
             name: "minillm (Local LAN)",
+            providerKind: .openAICompatible,
             baseURL: "http://192.168.0.59:8080",
             apiKey: "",
             selectedModel: "Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf",
             availableModels: ["Qwen4-35B-A3B-UD-IQ1_M-00001-of-00002.gguf"],
             pollMinillmStatus: true
         )
+    }
+
+    public static func defaultAppleFoundationModel() -> EndpointProfile {
+        EndpointProfile(
+            id: defaultAppleFoundationID,
+            name: "Apple Foundation Model (On-Device)",
+            providerKind: .appleFoundationModel,
+            baseURL: "",
+            apiKey: "",
+            selectedModel: "Apple On-Device Foundation Model",
+            availableModels: ["Apple On-Device Foundation Model"],
+            pollMinillmStatus: false
+        )
+    }
+
+    public static func defaultProfiles() -> [EndpointProfile] {
+        [defaultMinillm(), defaultAppleFoundationModel()]
     }
 }
 
@@ -200,7 +252,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var selectedBotID: UUID
 
     public init(
-        endpointProfiles: [EndpointProfile] = [EndpointProfile.defaultMinillm()],
+        endpointProfiles: [EndpointProfile] = EndpointProfile.defaultProfiles(),
         activeProfileID: UUID = EndpointProfile.defaultMinillmID,
         systemPromptPresets: [SystemPromptPreset] = SystemPromptPreset.defaultPresets,
         defaultSystemPromptPresetID: UUID? = SystemPromptPreset.defaultPresets.first?.id,
@@ -232,7 +284,11 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let defaultSettings = AppSettings()
-        self.endpointProfiles = try c.decodeIfPresent([EndpointProfile].self, forKey: .endpointProfiles) ?? defaultSettings.endpointProfiles
+        var loadedProfiles = try c.decodeIfPresent([EndpointProfile].self, forKey: .endpointProfiles) ?? defaultSettings.endpointProfiles
+        if !loadedProfiles.contains(where: { $0.providerKind == .appleFoundationModel }) {
+            loadedProfiles.append(EndpointProfile.defaultAppleFoundationModel())
+        }
+        self.endpointProfiles = loadedProfiles
         self.activeProfileID = try c.decodeIfPresent(UUID.self, forKey: .activeProfileID) ?? defaultSettings.activeProfileID
         self.systemPromptPresets = try c.decodeIfPresent([SystemPromptPreset].self, forKey: .systemPromptPresets) ?? defaultSettings.systemPromptPresets
         self.defaultSystemPromptPresetID = try c.decodeIfPresent(UUID.self, forKey: .defaultSystemPromptPresetID) ?? defaultSettings.defaultSystemPromptPresetID

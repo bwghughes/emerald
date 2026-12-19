@@ -297,6 +297,21 @@ public final class AppState {
         guard let idx = settings.endpointProfiles.firstIndex(where: { $0.id == profileID }) else {
             return .failure(LLMClientError.invalidURL("Profile not found"))
         }
+
+        if settings.endpointProfiles[idx].isOnDevice {
+            let state = OnDeviceFoundationModelClient.checkAvailability()
+            if case .offline(let reason) = state {
+                let err = OnDeviceModelError.unavailable(reason)
+                if !silent { transientBannerError = reason }
+                return .failure(err)
+            }
+            let models = [OnDeviceFoundationModelClient.modelDisplayName]
+            settings.endpointProfiles[idx].availableModels = models
+            settings.endpointProfiles[idx].selectedModel = models[0]
+            saveSettings()
+            return .success(models)
+        }
+
         isRefreshingModels = true
         defer { isRefreshingModels = false }
 
@@ -338,6 +353,10 @@ public final class AppState {
 
     public func pollTelemetryOnce() async {
         let profile = effectiveProfile(for: selectedConversation)
+        if profile.isOnDevice {
+            self.telemetryState = OnDeviceFoundationModelClient.checkAvailability()
+            return
+        }
         let state = await llmClient.fetchServerTelemetry(profile: profile)
         self.telemetryState = state
 
@@ -611,6 +630,17 @@ public final class AppState {
             }
 
             let generationParams = self.effectiveGeneration(for: self.conversation(by: conversationID))
+
+            // Branch for Apple On-Device Foundation Model (handles its own internal tool-calling loop)
+            if let initialConv = self.conversation(by: conversationID),
+               self.effectiveProfile(for: initialConv).isOnDevice {
+                await self.runOnDeviceFoundationModelTurn(
+                    conversationID: conversationID,
+                    generation: generationParams
+                )
+                return
+            }
+
             let maxIterations = max(1, generationParams.maxToolIterations)
 
             for _ in 0..<maxIterations {
@@ -770,6 +800,138 @@ public final class AppState {
 
                 self.persistConversation(id: conversationID)
             }
+        }
+    }
+
+    private func runOnDeviceFoundationModelTurn(
+        conversationID: UUID,
+        generation: GenerationParameters
+    ) async {
+        guard let conv = self.conversation(by: conversationID) else { return }
+        let tools = self.mcpManager.activeTools(excluding: conv.disabledMCPServers)
+        let historyForRequest = conv.messages
+
+        let assistantMsg = ChatMessage(
+            role: .assistant,
+            content: "",
+            reasoning: "",
+            modelUsed: OnDeviceFoundationModelClient.modelDisplayName
+        )
+        let assistantMsgID = assistantMsg.id
+        self.appendMessage(assistantMsg, to: conversationID)
+
+        let stream = OnDeviceFoundationModelClient.streamChat(
+            systemPrompt: conv.systemPrompt,
+            messages: historyForRequest,
+            tools: tools,
+            generation: generation
+        ) { [weak self] mcpTool, argsJSON in
+            guard let self else { return "Error: App closed." }
+            return await self.executeOnDeviceMCPToolCall(
+                tool: mcpTool,
+                argumentsJSON: argsJSON,
+                assistantMsgID: assistantMsgID,
+                conversationID: conversationID
+            )
+        }
+
+        do {
+            for try await event in stream {
+                if Task.isCancelled { break }
+                switch event {
+                case .contentDelta(let delta):
+                    self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                        msg.content += delta
+                    }
+                case .finished(let durationMs):
+                    self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                        msg.metrics = MessageMetrics(durationMs: durationMs)
+                    }
+                }
+            }
+        } catch is CancellationError {
+            // Stopped by user
+        } catch let err as OnDeviceModelError where err.errorDescription == OnDeviceModelError.cancelled.errorDescription {
+            // Stopped by user
+        } catch {
+            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                msg.errorMessage = error.localizedDescription
+            }
+        }
+
+        self.persistConversation(id: conversationID)
+    }
+
+    private func executeOnDeviceMCPToolCall(
+        tool: MCPTool,
+        argumentsJSON: String,
+        assistantMsgID: UUID,
+        conversationID: UUID
+    ) async -> String {
+        let callID = "fm_\(UUID().uuidString.prefix(8))"
+        let record = ToolCallRecord(
+            id: callID,
+            qualifiedName: tool.qualifiedName,
+            serverName: tool.serverName,
+            toolName: tool.name,
+            argumentsJSON: argumentsJSON.isEmpty ? "{}" : argumentsJSON,
+            status: .awaitingApproval
+        )
+
+        var insertedIndex = 0
+        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+            insertedIndex = msg.toolCalls.count
+            msg.toolCalls.append(record)
+        }
+
+        let decision = await self.obtainApproval(for: record)
+        if decision == .alwaysAllow {
+            let key = AppSettings.toolPermissionKey(serverName: record.serverName, toolName: record.toolName)
+            self.settings.alwaysAllowedTools.insert(key)
+            self.saveSettings()
+        }
+
+        if decision == .deny {
+            let denial = "Tool call denied by user."
+            self.updateToolCall(at: insertedIndex, in: assistantMsgID, conversationID: conversationID) { tc in
+                tc.status = .denied
+                tc.resultText = denial
+                tc.isError = true
+            }
+            return denial
+        }
+
+        self.updateToolCall(at: insertedIndex, in: assistantMsgID, conversationID: conversationID) { tc in
+            tc.status = .running
+        }
+
+        let start = Date()
+        do {
+            let result = try await self.mcpManager.callTool(
+                serverName: record.serverName,
+                toolName: record.toolName,
+                argumentsJSON: record.argumentsJSON
+            )
+            let elapsed = Date().timeIntervalSince(start) * 1000.0
+            self.updateToolCall(at: insertedIndex, in: assistantMsgID, conversationID: conversationID) { tc in
+                tc.status = result.isError ? .failed : .completed
+                tc.resultText = result.text
+                tc.isError = result.isError
+                tc.durationMs = elapsed
+            }
+            self.persistConversation(id: conversationID)
+            return result.text.isEmpty ? "(empty tool result)" : result.text
+        } catch {
+            let elapsed = Date().timeIntervalSince(start) * 1000.0
+            let errText = "Error executing tool: \(error.localizedDescription)"
+            self.updateToolCall(at: insertedIndex, in: assistantMsgID, conversationID: conversationID) { tc in
+                tc.status = .failed
+                tc.resultText = errText
+                tc.isError = true
+                tc.durationMs = elapsed
+            }
+            self.persistConversation(id: conversationID)
+            return errText
         }
     }
 

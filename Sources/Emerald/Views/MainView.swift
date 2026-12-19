@@ -132,7 +132,7 @@ private struct EndpointAndModelPicker: View {
                 }
             }
 
-            if !activeProfile.availableModels.isEmpty {
+            if !activeProfile.isOnDevice && !activeProfile.availableModels.isEmpty {
                 Section("Models on \(activeProfile.name)") {
                     ForEach(activeProfile.availableModels, id: \.self) { model in
                         Button {
@@ -152,16 +152,22 @@ private struct EndpointAndModelPicker: View {
             Divider()
 
             Button {
-                Task { await appState.refreshModelsForActiveProfile(silent: false) }
+                Task {
+                    await appState.pollTelemetryOnce()
+                    await appState.refreshModelsForActiveProfile(silent: false)
+                }
             } label: {
-                Label("Refresh Models from /v1/models", systemImage: "arrow.clockwise")
+                Label(
+                    activeProfile.isOnDevice ? "Check On-Device Model Availability" : "Refresh Models from /v1/models",
+                    systemImage: "arrow.clockwise"
+                )
             }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "cpu")
+                Image(systemName: activeProfile.isOnDevice ? "sparkles" : "cpu")
                     .font(.caption)
                     .foregroundStyle(Color.emeraldAccent)
-                Text(currentModel.replacingOccurrences(of: ".gguf", with: ""))
+                Text(activeProfile.isOnDevice ? "Apple On-Device" : currentModel.replacingOccurrences(of: ".gguf", with: ""))
                     .font(.callout.weight(.medium))
                     .lineLimit(1)
                     .truncationMode(.middle)

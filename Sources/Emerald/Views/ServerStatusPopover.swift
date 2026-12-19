@@ -36,7 +36,7 @@ struct ServerStatusPillButton: View {
         case .minillmOnline(let status):
             let active = (status.scheduler?.slotsActive ?? 0) > 0 || (status.state?.lowercased() != "idle" && status.state != nil)
             return active ? .orange : Color.emeraldAccent
-        case .genericOnline:
+        case .genericOnline, .onDeviceOnline:
             return Color.emeraldAccent
         case .offline:
             return .red
@@ -55,6 +55,8 @@ struct ServerStatusPillButton: View {
             return stateLabel
         case .genericOnline:
             return "Online"
+        case .onDeviceOnline:
+            return "On-Device"
         case .offline:
             return "Offline"
         }
@@ -91,6 +93,16 @@ struct ServerStatusPopoverView: View {
             switch appState.telemetryState {
             case .minillmOnline(let status):
                 minillmDetailsView(status: status, profile: profile)
+
+            case .onDeviceOnline(let modelName):
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Apple On-Device Model Ready", systemImage: "sparkles")
+                        .foregroundStyle(Color.emeraldAccent)
+                        .font(.callout.weight(.medium))
+                    Text("\(modelName) runs locally via Apple Intelligence with zero network calls and full MCP tool support.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
 
             case .genericOnline(let modelCount):
                 VStack(alignment: .leading, spacing: 6) {

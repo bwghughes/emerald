@@ -92,44 +92,64 @@ struct EndpointsSettingsView: View {
             Section("Endpoint Configuration") {
                 TextField("Profile Name", text: binding(index, \.name))
 
-                VStack(alignment: .leading, spacing: 4) {
-                    TextField("Base URL (e.g. http://192.168.0.59:8080)", text: binding(index, \.baseURL))
-                        .font(.body.monospaced())
-                    if let chatURL = EndpointURLNormalizer.chatCompletionsURL(baseURL: profile.baseURL) {
-                        Text("Chat API: \(chatURL.absoluteString)")
-                            .font(.caption2.monospaced())
+                Picker("Provider", selection: binding(index, \.providerKind)) {
+                    ForEach(EndpointProviderKind.allCases) { kind in
+                        Text(kind.displayName).tag(kind)
+                    }
+                }
+
+                if !profile.isOnDevice {
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField("Base URL (e.g. http://192.168.0.59:8080)", text: binding(index, \.baseURL))
+                            .font(.body.monospaced())
+                        if let chatURL = EndpointURLNormalizer.chatCompletionsURL(baseURL: profile.baseURL) {
+                            Text("Chat API: \(chatURL.absoluteString)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    HStack {
+                        if showAPIKey {
+                            TextField("API Key (optional)", text: binding(index, \.apiKey))
+                        } else {
+                            SecureField("API Key (optional)", text: binding(index, \.apiKey))
+                        }
+                        Button {
+                            showAPIKey.toggle()
+                        } label: {
+                            Image(systemName: showAPIKey ? "eye.slash" : "eye")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+
+                    Toggle("Poll minillm /v1/status live telemetry", isOn: binding(index, \.pollMinillmStatus))
+                } else {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Runs 100% locally via Apple FoundationModels", systemImage: "sparkles")
+                            .font(.callout.weight(.medium))
+                            .foregroundStyle(Color.emeraldAccent)
+                        Text("Uses macOS SystemLanguageModel.default on-device with zero network calls and native MCP tool calling (including Starling Banking tools). Requires macOS 26+ with Apple Intelligence enabled.")
+                            .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    .padding(.vertical, 4)
                 }
-
-                HStack {
-                    if showAPIKey {
-                        TextField("API Key (optional)", text: binding(index, \.apiKey))
-                    } else {
-                        SecureField("API Key (optional)", text: binding(index, \.apiKey))
-                    }
-                    Button {
-                        showAPIKey.toggle()
-                    } label: {
-                        Image(systemName: showAPIKey ? "eye.slash" : "eye")
-                    }
-                    .buttonStyle(.borderless)
-                }
-
-                Toggle("Poll minillm /v1/status live telemetry", isOn: binding(index, \.pollMinillmStatus))
             }
 
             Section("Model Selection") {
-                if !profile.availableModels.isEmpty {
-                    Picker("Discovered Models", selection: binding(index, \.selectedModel)) {
-                        ForEach(profile.availableModels, id: \.self) { m in
-                            Text(m).tag(m)
+                if !profile.isOnDevice {
+                    if !profile.availableModels.isEmpty {
+                        Picker("Discovered Models", selection: binding(index, \.selectedModel)) {
+                            ForEach(profile.availableModels, id: \.self) { m in
+                                Text(m).tag(m)
+                            }
                         }
                     }
-                }
 
-                TextField("Model ID (manual override)", text: binding(index, \.selectedModel))
-                    .font(.body.monospaced())
+                    TextField("Model ID (manual override)", text: binding(index, \.selectedModel))
+                        .font(.body.monospaced())
+                }
 
                 HStack(spacing: 10) {
                     Button {
@@ -138,7 +158,10 @@ struct EndpointsSettingsView: View {
                         if isTesting {
                             ProgressView().controlSize(.small)
                         } else {
-                            Label("Test & Fetch Models", systemImage: "arrow.triangle.2.circlepath")
+                            Label(
+                                profile.isOnDevice ? "Check Availability" : "Test & Fetch Models",
+                                systemImage: profile.isOnDevice ? "checkmark.shield" : "arrow.triangle.2.circlepath"
+                            )
                         }
                     }
                     .disabled(isTesting)
@@ -157,7 +180,8 @@ struct EndpointsSettingsView: View {
 
                     Spacer()
 
-                    if let statusURL = EndpointURLNormalizer.statusWebURL(baseURL: profile.baseURL),
+                    if !profile.isOnDevice,
+                       let statusURL = EndpointURLNormalizer.statusWebURL(baseURL: profile.baseURL),
                        profile.pollMinillmStatus {
                         Button("Open /status") {
                             NSWorkspace.shared.open(statusURL)

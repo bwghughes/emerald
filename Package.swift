@@ -47,6 +47,9 @@ let package = Package(
             path: "Sources/Emerald",
             swiftSettings: [
                 .swiftLanguageMode(.v6)
+            ],
+            linkerSettings: [
+                .unsafeFlags(["-Xlinker", "-weak_framework", "-Xlinker", "FoundationModels"])
             ]
         ),
         .testTarget(

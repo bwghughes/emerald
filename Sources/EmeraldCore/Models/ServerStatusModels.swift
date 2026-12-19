@@ -157,5 +157,6 @@ public enum ServerTelemetryState: Equatable, Sendable {
     case unknown
     case minillmOnline(MinillmStatus)
     case genericOnline(modelCount: Int)
+    case onDeviceOnline(modelName: String)
     case offline(String)
 }

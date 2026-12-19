@@ -18,6 +18,7 @@
 		A0DEBAF36C30995FF2284E52 /* MCPManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DF0CBEDC6A1481061D22450 /* MCPManager.swift */; };
 		9EBF0D310D505F06EBE92B1E /* MCPTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64335145A7DE961E96740934 /* MCPTransport.swift */; };
 		8CAB6E97003C22348983E7EB /* MarkdownParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B1C6E36B666B368A38A213A /* MarkdownParser.swift */; };
+		D5D9A7DADB0BEFA0B4ECA99D /* OnDeviceFoundationModelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E791F717E3E25274770AFC57 /* OnDeviceFoundationModelClient.swift */; };
 		EF854DCDA5C6CFF84A1FD309 /* PersistenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */; };
 		D728475A00E25A8F9F5C2720 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7690456197B95A0609E99A71 /* AppState.swift */; };
 		006978BC0D8FB38ECCC3AF56 /* BankHolidays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DFB6CD8FC5B307B2F78C479 /* BankHolidays.swift */; };
@@ -125,6 +126,7 @@
 		5DF0CBEDC6A1481061D22450 /* MCPManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPManager.swift"; path = "Sources/EmeraldCore/Services/MCPManager.swift"; sourceTree = SOURCE_ROOT; };
 		64335145A7DE961E96740934 /* MCPTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPTransport.swift"; path = "Sources/EmeraldCore/Services/MCPTransport.swift"; sourceTree = SOURCE_ROOT; };
 		1B1C6E36B666B368A38A213A /* MarkdownParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MarkdownParser.swift"; path = "Sources/EmeraldCore/Services/MarkdownParser.swift"; sourceTree = SOURCE_ROOT; };
+		E791F717E3E25274770AFC57 /* OnDeviceFoundationModelClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OnDeviceFoundationModelClient.swift"; path = "Sources/EmeraldCore/Services/OnDeviceFoundationModelClient.swift"; sourceTree = SOURCE_ROOT; };
 		148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PersistenceStore.swift"; path = "Sources/EmeraldCore/Services/PersistenceStore.swift"; sourceTree = SOURCE_ROOT; };
 		7690456197B95A0609E99A71 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppState.swift"; path = "Sources/EmeraldCore/State/AppState.swift"; sourceTree = SOURCE_ROOT; };
 		9DFB6CD8FC5B307B2F78C479 /* BankHolidays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BankHolidays.swift"; path = "Sources/StarlingPotEngine/BankHolidays.swift"; sourceTree = SOURCE_ROOT; };
@@ -269,6 +271,7 @@
 				5DF0CBEDC6A1481061D22450 /* MCPManager.swift */,
 				64335145A7DE961E96740934 /* MCPTransport.swift */,
 				1B1C6E36B666B368A38A213A /* MarkdownParser.swift */,
+				E791F717E3E25274770AFC57 /* OnDeviceFoundationModelClient.swift */,
 				148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */,
 				7690456197B95A0609E99A71 /* AppState.swift */,
 			);
@@ -484,6 +487,7 @@
 				A0DEBAF36C30995FF2284E52 /* MCPManager.swift in Sources */,
 				9EBF0D310D505F06EBE92B1E /* MCPTransport.swift in Sources */,
 				8CAB6E97003C22348983E7EB /* MarkdownParser.swift in Sources */,
+				D5D9A7DADB0BEFA0B4ECA99D /* OnDeviceFoundationModelClient.swift in Sources */,
 				EF854DCDA5C6CFF84A1FD309 /* PersistenceStore.swift in Sources */,
 				D728475A00E25A8F9F5C2720 /* AppState.swift in Sources */,
 			);
@@ -681,6 +685,7 @@
 				INFOPLIST_FILE = "Resources/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks");
 				MARKETING_VERSION = "1.0.0";
+				OTHER_LDFLAGS = ("-weak_framework", "FoundationModels");
 				PRODUCT_BUNDLE_IDENTIFIER = "com.emerald.chat";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
@@ -697,6 +702,7 @@
 				INFOPLIST_FILE = "Resources/Info.plist";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks");
 				MARKETING_VERSION = "1.0.0";
+				OTHER_LDFLAGS = ("-weak_framework", "FoundationModels");
 				PRODUCT_BUNDLE_IDENTIFIER = "com.emerald.chat";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
