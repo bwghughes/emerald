@@ -97,9 +97,12 @@ struct ChatView: View {
         let bot = appState.activeBot
         let profile = appState.effectiveProfile(for: conversation)
         let model = appState.effectiveModel(for: conversation)
-        let toolsCount = appState.mcpManager.activeTools(excluding: conversation.disabledMCPServers).count
+        let toolsCount = appState.effectiveTools(for: conversation).count
         let isBanking = bot.kind == .banking
+        let isMail = bot.kind == .mail
         let needsStarlingToken = isBanking && !appState.hasStarlingToken(for: bot.id)
+        let authorizedGmail = appState.authorizedGmailAccounts(for: bot)
+        let needsGmailSetup = isMail && authorizedGmail.isEmpty
 
         return ScrollView {
             VStack(spacing: 20) {
@@ -122,7 +125,7 @@ struct ChatView: View {
                 }
 
                 VStack(spacing: 6) {
-                    Text(isBanking ? "Emerald Banking" : bot.name)
+                    Text(isBanking ? "Emerald Banking" : (isMail ? "Emerald Mail" : bot.name))
                         .font(.largeTitle.weight(.semibold))
                     Text("\(profile.name) · \(model.replacingOccurrences(of: ".gguf", with: ""))")
                         .font(.callout)
@@ -133,11 +136,45 @@ struct ChatView: View {
                         Text("Starling Pot Watch · \(space) · Payday \(payday)th · \(toolsCount) MCP tool\(toolsCount == 1 ? "" : "s")")
                             .font(.caption)
                             .foregroundStyle(Color.emeraldAccent)
+                    } else if !authorizedGmail.isEmpty {
+                        let names = authorizedGmail.map(\.label).joined(separator: ", ")
+                        Text("Google Mail: \(names) · \(toolsCount) MCP tool\(toolsCount == 1 ? "" : "s") ready")
+                            .font(.caption)
+                            .foregroundStyle(Color.emeraldAccent)
                     } else if toolsCount > 0 {
                         Text("\(toolsCount) MCP tool\(toolsCount == 1 ? "" : "s") ready")
                             .font(.caption)
                             .foregroundStyle(Color.emeraldAccent)
                     }
+                }
+
+                if needsGmailSetup {
+                    HStack(spacing: 12) {
+                        Image(systemName: "envelope.badge.fill")
+                            .font(.title3)
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Connect Personal & Google Workspace Gmail")
+                                .font(.callout.weight(.semibold))
+                            Text("Add your Google accounts once in Settings → Email (Gmail), then share them across any Bot with per-bot permissions.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Configure Gmail...") {
+                            appState.botSettingsSheetTargetID = bot.id
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.emeraldAccent)
+                    }
+                    .padding(14)
+                    .frame(maxWidth: 560)
+                    .background(Color.orange.opacity(0.08))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Color.orange.opacity(0.3), lineWidth: 1)
+                    )
                 }
 
                 if needsStarlingToken {

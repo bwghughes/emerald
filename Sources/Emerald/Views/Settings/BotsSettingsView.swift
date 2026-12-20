@@ -34,6 +34,14 @@ struct BotsSettingsView: View {
                                 Circle()
                                     .fill(bankingDotColor(for: bot))
                                     .frame(width: 7, height: 7)
+                            } else if bot.kind == .mail {
+                                Circle()
+                                    .fill(mailDotColor(for: bot))
+                                    .frame(width: 7, height: 7)
+                            } else if bot.gmailAccess.enabled && !appState.authorizedGmailAccounts(for: bot).isEmpty {
+                                Image(systemName: "envelope.fill")
+                                    .font(.system(size: 9))
+                                    .foregroundStyle(Color.emeraldAccent.opacity(0.85))
                             }
                         }
                         .padding(.vertical, 3)
@@ -104,6 +112,14 @@ struct BotsSettingsView: View {
         return appState.hasStarlingToken(for: bot.id) ? .orange : .secondary.opacity(0.4)
     }
 
+    private func mailDotColor(for bot: BotConfig) -> Color {
+        if !appState.authorizedGmailAccounts(for: bot).isEmpty,
+           appState.mcpManager.serverState(named: BotConfig.gmailMCPServerName)?.connectionState.isConnected == true {
+            return Color.emeraldAccent
+        }
+        return !appState.settings.gmailAccounts.isEmpty ? .orange : .secondary.opacity(0.4)
+    }
+
     private func addCustomBot() {
         let newBot = BotConfig(
             kind: .custom,
@@ -163,6 +179,14 @@ private struct BotDetailEditorView: View {
     @State private var fallbackProfileID: UUID?
     @State private var failoverTimeoutSeconds: Double
 
+    // Per-Bot Google Mail Access (Shared Multi-Bot Email Scoping)
+    @State private var gmailEnabled: Bool
+    @State private var gmailRestrictAccounts: Bool
+    @State private var gmailAllowedAccountIDs: Set<UUID>
+    @State private var gmailAllowWriteTools: Bool
+    @State private var gmailAutoApproveReadOnly: Bool
+    @State private var showGmailAccountsSheet: Bool = false
+
     // Starling Banking settings
     @State private var watchedSpaceName: String
     @State private var paydayDay: Int
@@ -190,6 +214,12 @@ private struct BotDetailEditorView: View {
         _fallbackProfileID = State(initialValue: bot.fallbackProfileID)
         _failoverTimeoutSeconds = State(initialValue: bot.failoverTimeoutSeconds ?? 12.0)
 
+        _gmailEnabled = State(initialValue: bot.gmailAccess.enabled)
+        _gmailRestrictAccounts = State(initialValue: !bot.gmailAccess.allowedAccountIDs.isEmpty)
+        _gmailAllowedAccountIDs = State(initialValue: Set(bot.gmailAccess.allowedAccountIDs))
+        _gmailAllowWriteTools = State(initialValue: bot.gmailAccess.allowWriteTools)
+        _gmailAutoApproveReadOnly = State(initialValue: bot.gmailAccess.autoApproveReadOnlyTools)
+
         let s = bot.starlingSettings ?? StarlingBotSettings()
         _watchedSpaceName = State(initialValue: s.watchedSpaceName)
         _paydayDay = State(initialValue: s.paydayDay)
@@ -201,6 +231,7 @@ private struct BotDetailEditorView: View {
     var body: some View {
         Form {
             qosRoutingSection
+            gmailAccessSection
 
             if bot.kind == .banking {
                 starlingTokenSection
@@ -240,6 +271,108 @@ private struct BotDetailEditorView: View {
             }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: $showGmailAccountsSheet) {
+            VStack(spacing: 0) {
+                HStack {
+                    Text("Google Mail Accounts (Personal & Workspace)")
+                        .font(.headline)
+                    Spacer()
+                    Button("Done") { showGmailAccountsSheet = false }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.emeraldAccent)
+                        .controlSize(.small)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                Divider()
+                GmailSettingsView()
+            }
+            .frame(width: 780, height: 580)
+        }
+    }
+
+    // MARK: - Per-Bot Google Mail Access (Multi-Bot Email Scoping)
+
+    private var gmailAccessSection: some View {
+        let allAccounts = appState.settings.gmailAccounts
+        let authorizedCount = allAccounts.filter { $0.isEnabled && appState.hasGmailAuthorization(for: $0.id) }.count
+
+        return Section {
+            Toggle("Allow this bot to access Google Mail (Gmail MCP)", isOn: $gmailEnabled)
+
+            if gmailEnabled {
+                if allAccounts.isEmpty {
+                    HStack(spacing: 8) {
+                        Image(systemName: "envelope.badge")
+                            .foregroundStyle(.orange)
+                        Text("No Gmail accounts configured yet. Add Personal or Google Workspace accounts once, then share them across bots.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Manage Gmail Accounts...") {
+                            showGmailAccountsSheet = true
+                        }
+                        .controlSize(.small)
+                    }
+                } else {
+                    Picker("Account Scope", selection: $gmailRestrictAccounts) {
+                        Text("All Connected Accounts (\(authorizedCount) authorized)").tag(false)
+                        Text("Selected Accounts Only").tag(true)
+                    }
+
+                    if gmailRestrictAccounts {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(allAccounts) { acct in
+                                let isAuth = appState.hasGmailAuthorization(for: acct.id)
+                                Toggle(isOn: Binding(
+                                    get: { gmailAllowedAccountIDs.contains(acct.id) },
+                                    set: { checked in
+                                        if checked {
+                                            gmailAllowedAccountIDs.insert(acct.id)
+                                        } else {
+                                            gmailAllowedAccountIDs.remove(acct.id)
+                                        }
+                                    }
+                                )) {
+                                    HStack(spacing: 6) {
+                                        Image(systemName: acct.accountType.iconName)
+                                            .foregroundStyle(Color.emeraldAccent)
+                                        Text(acct.displayTitle)
+                                            .font(.callout)
+                                        Text(acct.accountType.badgeText)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                        if !isAuth {
+                                            Text("(Not signed in)")
+                                                .font(.caption2)
+                                                .foregroundStyle(.orange)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+
+                    Toggle("Allow Draft, Send & Label-Modify tools", isOn: $gmailAllowWriteTools)
+                    Toggle("Auto-approve read-only Gmail tools", isOn: $gmailAutoApproveReadOnly)
+
+                    HStack {
+                        Text("Read-only search & reading can auto-approve; creating drafts, sending emails, and modifying labels still ask for your approval.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Manage Gmail Accounts...") {
+                            showGmailAccountsSheet = true
+                        }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                    }
+                }
+            }
+        } header: {
+            Text("Email Access (Google Mail MCP)")
+        }
     }
 
     // MARK: - Per-Bot QoS Model Routing & Failover
@@ -461,6 +594,12 @@ private struct BotDetailEditorView: View {
         updated.preferredModelOverride = cleanModel.isEmpty ? nil : cleanModel
         updated.fallbackProfileID = fallbackProfileID
         updated.failoverTimeoutSeconds = fallbackProfileID != nil ? failoverTimeoutSeconds : nil
+        updated.gmailAccess = BotGmailAccess(
+            enabled: gmailEnabled,
+            allowedAccountIDs: gmailRestrictAccounts ? Array(gmailAllowedAccountIDs) : [],
+            allowWriteTools: gmailAllowWriteTools,
+            autoApproveReadOnlyTools: gmailAutoApproveReadOnly
+        )
         if bot.kind == .banking {
             updated.starlingSettings = StarlingBotSettings(
                 watchedSpaceName: watchedSpaceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Monthly Bills" : watchedSpaceName,

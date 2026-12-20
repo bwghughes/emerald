@@ -13,6 +13,10 @@ public enum KeychainStore {
         "endpoint-api-key-\(profileID.uuidString)"
     }
 
+    public static func gmailCredentialsAccount(for accountID: UUID) -> String {
+        "gmail-oauth-\(accountID.uuidString)"
+    }
+
     public static func saveSecret(_ value: String, account: String) throws {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {

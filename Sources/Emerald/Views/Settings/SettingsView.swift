@@ -12,6 +12,11 @@ struct SettingsView: View {
                     Label("Bots", systemImage: "cpu.fill")
                 }
 
+            GmailSettingsView()
+                .tabItem {
+                    Label("Email (Gmail)", systemImage: "envelope.badge.fill")
+                }
+
             EndpointsSettingsView()
                 .tabItem {
                     Label("Models & Endpoints", systemImage: "server.rack")

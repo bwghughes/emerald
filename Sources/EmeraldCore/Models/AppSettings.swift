@@ -2,6 +2,7 @@ import Foundation
 @_exported import EmeraldLLM
 @_exported import EmeraldMCP
 @_exported import EmeraldUI
+@_exported import GmailEngine
 
 // MARK: - AppSettings
 
@@ -20,6 +21,9 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var alwaysAllowedTools: Set<String>
     public var bots: [BotConfig]
     public var selectedBotID: UUID
+    /// Centrally-managed Personal Gmail & Google Workspace accounts (non-secret metadata only;
+    /// OAuth secrets & refresh tokens live exclusively in device-only macOS Keychain).
+    public var gmailAccounts: [GmailAccountConfig]
 
     public init(
         endpointProfiles: [EndpointProfile] = EndpointProfile.defaultProfiles(),
@@ -34,7 +38,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
         globalToolApprovalMode: ToolApprovalMode = .askEveryTime,
         alwaysAllowedTools: Set<String> = [],
         bots: [BotConfig] = BotConfig.defaultBots(),
-        selectedBotID: UUID = BotConfig.generalBotID
+        selectedBotID: UUID = BotConfig.generalBotID,
+        gmailAccounts: [GmailAccountConfig] = []
     ) {
         self.endpointProfiles = endpointProfiles
         self.activeProfileID = activeProfileID
@@ -49,6 +54,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
         self.alwaysAllowedTools = alwaysAllowedTools
         self.bots = bots
         self.selectedBotID = selectedBotID
+        self.gmailAccounts = gmailAccounts
     }
 
     public init(from decoder: Decoder) throws {
@@ -76,8 +82,12 @@ public struct AppSettings: Codable, Hashable, Sendable {
         if !loadedBots.contains(where: { $0.kind == .banking }) {
             loadedBots.append(BotConfig.defaultBankingBot())
         }
+        if !loadedBots.contains(where: { $0.kind == .mail }) {
+            loadedBots.append(BotConfig.defaultMailBot())
+        }
         self.bots = loadedBots
         self.selectedBotID = try c.decodeIfPresent(UUID.self, forKey: .selectedBotID) ?? BotConfig.generalBotID
+        self.gmailAccounts = try c.decodeIfPresent([GmailAccountConfig].self, forKey: .gmailAccounts) ?? []
     }
 
     public var activeBot: BotConfig {
@@ -88,6 +98,10 @@ public struct AppSettings: Codable, Hashable, Sendable {
 
     public var bankingBot: BotConfig? {
         bots.first(where: { $0.kind == .banking })
+    }
+
+    public var mailBot: BotConfig? {
+        bots.first(where: { $0.kind == .mail })
     }
 
     public var activeProfile: EndpointProfile {

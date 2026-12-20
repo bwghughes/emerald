@@ -201,6 +201,14 @@ private struct SidebarBotRow: View {
                         Circle()
                             .fill(bankingStatusColor)
                             .frame(width: 6, height: 6)
+                    } else if bot.kind == .mail {
+                        Circle()
+                            .fill(mailStatusColor)
+                            .frame(width: 6, height: 6)
+                    } else if bot.gmailAccess.enabled && !appState.authorizedGmailAccounts(for: bot).isEmpty {
+                        Image(systemName: "envelope.fill")
+                            .font(.system(size: 8))
+                            .foregroundStyle(Color.emeraldAccent.opacity(0.85))
                     }
                 }
                 Text(botSubtitle)
@@ -211,7 +219,7 @@ private struct SidebarBotRow: View {
 
             Spacer(minLength: 4)
 
-            if isHovering || bot.kind == .banking {
+            if isHovering || bot.kind == .banking || bot.kind == .mail {
                 Button {
                     onOpenSettings()
                 } label: {
@@ -245,6 +253,14 @@ private struct SidebarBotRow: View {
         return appState.hasStarlingToken(for: bot.id) ? .orange : .secondary.opacity(0.45)
     }
 
+    private var mailStatusColor: Color {
+        if !appState.authorizedGmailAccounts(for: bot).isEmpty,
+           appState.mcpManager.serverState(named: BotConfig.gmailMCPServerName)?.connectionState.isConnected == true {
+            return Color.emeraldAccent
+        }
+        return !appState.settings.gmailAccounts.isEmpty ? .orange : .secondary.opacity(0.45)
+    }
+
     private var botSubtitle: String {
         if let pinnedID = bot.preferredProfileID,
            let pinned = appState.settings.endpointProfiles.first(where: { $0.id == pinnedID }) {
@@ -253,6 +269,13 @@ private struct SidebarBotRow: View {
                 return "\(pinned.name) → \(fb.name)"
             }
             return pinned.name
+        }
+        if bot.kind == .mail {
+            let accts = appState.authorizedGmailAccounts(for: bot)
+            if !accts.isEmpty {
+                return "Gmail MCP · \(accts.count) account\(accts.count == 1 ? "" : "s")"
+            }
+            return "Connect Gmail in Settings"
         }
         guard bot.kind == .banking else { return bot.subtitle }
         let srvName = bot.managedMCPServerName ?? BotConfig.starlingMCPServerName

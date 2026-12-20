@@ -36,14 +36,27 @@ swift build -c "${CONFIG}" \
   --scratch-path "${ROOT_DIR}/.build" \
   --product "StarlingMCPServer"
 
+echo "==> Building GmailMCPServer (${CONFIG})..."
+swift build -c "${CONFIG}" \
+  --disable-sandbox \
+  --disable-index-store \
+  --cache-path /tmp/emerald-spm-cache \
+  --scratch-path "${ROOT_DIR}/.build" \
+  --product "GmailMCPServer"
+
 BIN_PATH="${ROOT_DIR}/.build/${CONFIG}/${APP_NAME}"
 MCP_BIN_PATH="${ROOT_DIR}/.build/${CONFIG}/StarlingMCPServer"
+GMAIL_MCP_BIN_PATH="${ROOT_DIR}/.build/${CONFIG}/GmailMCPServer"
 if [[ ! -f "${BIN_PATH}" ]]; then
   echo "Error: compiled binary not found at ${BIN_PATH}" >&2
   exit 1
 fi
 if [[ ! -f "${MCP_BIN_PATH}" ]]; then
   echo "Error: compiled StarlingMCPServer binary not found at ${MCP_BIN_PATH}" >&2
+  exit 1
+fi
+if [[ ! -f "${GMAIL_MCP_BIN_PATH}" ]]; then
+  echo "Error: compiled GmailMCPServer binary not found at ${GMAIL_MCP_BIN_PATH}" >&2
   exit 1
 fi
 
@@ -56,6 +69,9 @@ chmod +x "${MACOS_DIR}/${APP_NAME}"
 
 cp "${MCP_BIN_PATH}" "${MACOS_DIR}/StarlingMCPServer"
 chmod +x "${MACOS_DIR}/StarlingMCPServer"
+
+cp "${GMAIL_MCP_BIN_PATH}" "${MACOS_DIR}/GmailMCPServer"
+chmod +x "${MACOS_DIR}/GmailMCPServer"
 
 # Generate a crisp emerald macOS app icon (.icns) directly using Python 3 stdlib
 if command -v python3 >/dev/null 2>&1; then

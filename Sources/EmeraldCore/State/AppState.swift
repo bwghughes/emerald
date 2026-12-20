@@ -37,6 +37,8 @@ public final class AppState {
     public var botSettingsSheetTargetID: UUID?
     public private(set) var starlingTokenConfiguredByBotID: [UUID: Bool] = [:]
     public private(set) var endpointAPIKeyConfiguredByProfileID: [UUID: Bool] = [:]
+    public private(set) var gmailAuthorizedByAccountID: [UUID: Bool] = [:]
+    public var isAuthorizingGmailAccountID: UUID?
     public var failoverBannerMessage: String?
 
     private var generationTask: Task<Void, Never>?
@@ -155,6 +157,182 @@ public final class AppState {
             ) || !profile.apiKey.isEmpty
         }
         endpointAPIKeyConfiguredByProfileID = endpointFlags
+
+        var gmailFlags: [UUID: Bool] = [:]
+        for account in settings.gmailAccounts {
+            gmailFlags[account.id] = readGmailCredentials(for: account.id)?.isAuthorized ?? false
+        }
+        gmailAuthorizedByAccountID = gmailFlags
+    }
+
+    // MARK: - Multi-Account Gmail Management (Keychain-Backed)
+
+    public func hasGmailAuthorization(for accountID: UUID) -> Bool {
+        gmailAuthorizedByAccountID[accountID] ?? (readGmailCredentials(for: accountID)?.isAuthorized ?? false)
+    }
+
+    public var hasAnyAuthorizedGmailAccount: Bool {
+        settings.gmailAccounts.contains { $0.isEnabled && hasGmailAuthorization(for: $0.id) }
+    }
+
+    public func authorizedGmailAccounts(for bot: BotConfig) -> [GmailAccountConfig] {
+        guard bot.gmailAccess.enabled else { return [] }
+        let enabledAuthorized = settings.gmailAccounts.filter { $0.isEnabled && hasGmailAuthorization(for: $0.id) }
+        if bot.gmailAccess.allowedAccountIDs.isEmpty {
+            return enabledAuthorized
+        }
+        let allowedSet = Set(bot.gmailAccess.allowedAccountIDs)
+        return enabledAuthorized.filter { allowedSet.contains($0.id) }
+    }
+
+    public func readGmailCredentials(for accountID: UUID) -> GmailOAuthCredentials? {
+        guard let raw = KeychainStore.readSecret(account: KeychainStore.gmailCredentialsAccount(for: accountID)),
+              let data = raw.data(using: .utf8) else {
+            return nil
+        }
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        return try? dec.decode(GmailOAuthCredentials.self, from: data)
+    }
+
+    public func saveGmailCredentials(_ credentials: GmailOAuthCredentials, for accountID: UUID) throws {
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .iso8601
+        let data = try enc.encode(credentials)
+        guard let str = String(data: data, encoding: .utf8) else { return }
+        try KeychainStore.saveSecret(str, account: KeychainStore.gmailCredentialsAccount(for: accountID))
+        refreshKeychainTokenFlags()
+    }
+
+    public func clearGmailCredentials(for accountID: UUID) async {
+        KeychainStore.deleteSecret(account: KeychainStore.gmailCredentialsAccount(for: accountID))
+        refreshKeychainTokenFlags()
+        await syncManagedGmailMCPServer()
+    }
+
+    public func upsertGmailAccount(_ account: GmailAccountConfig, clientSecret: String? = nil) async {
+        if let idx = settings.gmailAccounts.firstIndex(where: { $0.id == account.id }) {
+            settings.gmailAccounts[idx] = account
+        } else {
+            settings.gmailAccounts.append(account)
+        }
+        saveSettings()
+
+        if let secret = clientSecret {
+            let trimmedSecret = secret.trimmingCharacters(in: .whitespacesAndNewlines)
+            var existing = readGmailCredentials(for: account.id) ?? GmailOAuthCredentials(clientID: account.oauthClientID)
+            existing.clientID = account.oauthClientID
+            if !trimmedSecret.isEmpty {
+                existing.clientSecret = trimmedSecret
+            }
+            if !existing.clientSecret.isEmpty || existing.isAuthorized {
+                try? saveGmailCredentials(existing, for: account.id)
+            }
+        }
+        refreshKeychainTokenFlags()
+        await syncManagedGmailMCPServer()
+    }
+
+    public func deleteGmailAccount(id: UUID) async {
+        settings.gmailAccounts.removeAll { $0.id == id }
+        for idx in settings.bots.indices {
+            settings.bots[idx].gmailAccess.allowedAccountIDs.removeAll { $0 == id }
+        }
+        saveSettings()
+        KeychainStore.deleteSecret(account: KeychainStore.gmailCredentialsAccount(for: id))
+        refreshKeychainTokenFlags()
+        await syncManagedGmailMCPServer()
+    }
+
+    #if os(macOS)
+    public func authorizeGmailAccount(
+        id: UUID,
+        clientSecretOverride: String? = nil
+    ) async -> Result<GmailProfile, Error> {
+        guard let idx = settings.gmailAccounts.firstIndex(where: { $0.id == id }) else {
+            return .failure(GmailError.accountNotFound(id.uuidString))
+        }
+        let account = settings.gmailAccounts[idx]
+        let existingCreds = readGmailCredentials(for: id)
+        let resolvedSecret = {
+            let candidate = (clientSecretOverride ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return candidate.isEmpty ? (existingCreds?.clientSecret ?? "") : candidate
+        }()
+
+        isAuthorizingGmailAccountID = id
+        defer { isAuthorizingGmailAccountID = nil }
+
+        do {
+            let oauth = GmailOAuthClient()
+            let creds = try await oauth.authorizeInteractiveDesktop(
+                clientID: account.oauthClientID,
+                clientSecret: resolvedSecret,
+                accessMode: account.accessMode,
+                hostedDomain: account.accountType == .workspace ? account.hostedDomain : nil,
+                loginHint: account.emailAddress.isEmpty ? nil : account.emailAddress
+            )
+            let client = GmailAccountClient(config: account, credentials: creds, oauthClient: oauth)
+            let profile = try await client.fetchProfile()
+
+            // Auto-populate verified email address & infer Workspace domain if applicable
+            if let curIdx = settings.gmailAccounts.firstIndex(where: { $0.id == id }) {
+                settings.gmailAccounts[curIdx].emailAddress = profile.emailAddress
+                if let domain = profile.emailAddress.split(separator: "@").last.map(String.init) {
+                    let lower = domain.lowercased()
+                    if lower != "gmail.com" && lower != "googlemail.com" {
+                        settings.gmailAccounts[curIdx].accountType = .workspace
+                        if settings.gmailAccounts[curIdx].hostedDomain.isEmpty {
+                            settings.gmailAccounts[curIdx].hostedDomain = lower
+                        }
+                    }
+                }
+                if settings.gmailAccounts[curIdx].label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    settings.gmailAccounts[curIdx].label = profile.emailAddress
+                }
+                saveSettings()
+            }
+
+            try saveGmailCredentials(creds, for: id)
+            await syncManagedGmailMCPServer()
+            return .success(profile)
+        } catch {
+            return .failure(error)
+        }
+    }
+    #endif
+
+    public func testGmailAccountConnection(id: UUID) async -> Result<String, Error> {
+        await syncManagedGmailMCPServer()
+        guard let account = settings.gmailAccounts.first(where: { $0.id == id }) else {
+            return .failure(GmailError.accountNotFound(id.uuidString))
+        }
+        guard mcpManager.serverState(named: BotConfig.gmailMCPServerName)?.connectionState.isConnected == true else {
+            let label = mcpManager.serverState(named: BotConfig.gmailMCPServerName)?.connectionState.label ?? "Not connected"
+            return .failure(NSError(
+                domain: "Emerald.Gmail",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "Google Mail MCP server is not connected (\(label)). Sign in with Google first."]
+            ))
+        }
+        do {
+            let argsData = try JSONSerialization.data(withJSONObject: ["account": account.id.uuidString])
+            let argsJSON = String(data: argsData, encoding: .utf8) ?? "{}"
+            let res = try await mcpManager.callTool(
+                serverName: BotConfig.gmailMCPServerName,
+                toolName: "check_gmail_connection",
+                argumentsJSON: argsJSON
+            )
+            if res.isError {
+                return .failure(NSError(
+                    domain: "Emerald.Gmail",
+                    code: 2,
+                    userInfo: [NSLocalizedDescriptionKey: res.text]
+                ))
+            }
+            return .success(res.text)
+        } catch {
+            return .failure(error)
+        }
     }
 
     public func saveStarlingToken(_ token: String, for botID: UUID) async throws {
@@ -204,6 +382,44 @@ public final class AppState {
             )
             await mcpManager.upsertManagedServer(config)
         }
+
+        await syncManagedGmailMCPServer()
+    }
+
+    public func syncManagedGmailMCPServer() async {
+        let serverName = BotConfig.gmailMCPServerName
+        guard let binaryPath = MCPManager.locateBundledBinary(named: "GmailMCPServer") else {
+            await mcpManager.removeManagedServer(named: serverName)
+            return
+        }
+
+        var payloads: [GmailRuntimeAccountPayload] = []
+        for account in settings.gmailAccounts where account.isEnabled {
+            if let creds = readGmailCredentials(for: account.id), creds.isAuthorized {
+                payloads.append(GmailRuntimeAccountPayload(config: account, credentials: creds))
+            }
+        }
+
+        guard !payloads.isEmpty else {
+            await mcpManager.removeManagedServer(named: serverName)
+            return
+        }
+
+        let enc = JSONEncoder()
+        enc.dateEncodingStrategy = .iso8601
+        let jsonData = (try? enc.encode(payloads)) ?? Data("[]".utf8)
+        let jsonString = String(data: jsonData, encoding: .utf8) ?? "[]"
+
+        let config = MCPServerConfig(
+            name: serverName,
+            enabled: true,
+            transport: .stdio,
+            command: binaryPath,
+            args: [],
+            env: ["GMAIL_ACCOUNTS_JSON": jsonString],
+            approvalOverride: .inheritGlobal
+        )
+        await mcpManager.upsertManagedServer(config)
     }
 
     public func testStarlingConnection(for botID: UUID) async -> Result<String, Error> {
@@ -807,7 +1023,7 @@ public final class AppState {
             if Task.isCancelled { return .failed }
             guard let conv = self.conversation(by: conversationID) else { return .failed }
 
-            let tools = self.mcpManager.activeTools(excluding: conv.disabledMCPServers)
+            let tools = self.effectiveTools(for: conv)
             let displayModel = isFailoverAttempt ? "\(model) (Failover)" : model
             let assistantMsg = ChatMessage(role: .assistant, content: "", reasoning: "", modelUsed: displayModel)
             let assistantMsgID = assistantMsg.id
@@ -815,6 +1031,7 @@ public final class AppState {
 
             let historyForRequest = conv.messages
             let apiKey = self.resolvedAPIKey(for: profile)
+            let systemPrompt = self.effectiveSystemPrompt(for: conv)
 
             var completedToolCalls: [StreamedToolCall] = []
             var receivedAnyOutput = false
@@ -824,7 +1041,7 @@ public final class AppState {
                 profile: profile,
                 apiKey: apiKey,
                 model: model,
-                systemPrompt: conv.systemPrompt,
+                systemPrompt: systemPrompt,
                 messages: historyForRequest,
                 tools: tools,
                 generation: generation,
@@ -894,10 +1111,11 @@ public final class AppState {
 
             // Execute tool calls (with approval checks) and append tool result messages
             let records = self.makeToolCallRecords(from: completedToolCalls)
+            let activeConvForTools = self.conversation(by: conversationID)
             for (tcIdx, record) in records.enumerated() {
                 if Task.isCancelled { return .failed }
 
-                let decision = await self.obtainApproval(for: record)
+                let decision = await self.obtainApproval(for: record, conversation: activeConvForTools)
                 if Task.isCancelled { return .failed }
 
                 if decision == .alwaysAllow {
@@ -931,10 +1149,11 @@ public final class AppState {
 
                 let start = Date()
                 do {
+                    let scopedArgs = self.scopedToolArgumentsJSON(for: record, conversation: activeConvForTools)
                     let result = try await self.mcpManager.callTool(
                         serverName: record.serverName,
                         toolName: record.toolName,
-                        argumentsJSON: record.argumentsJSON
+                        argumentsJSON: scopedArgs
                     )
                     let elapsed = Date().timeIntervalSince(start) * 1000.0
                     self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
@@ -989,8 +1208,9 @@ public final class AppState {
         suppressErrorIfFailoverEligible: Bool
     ) async -> ProviderRunOutcome {
         guard let conv = self.conversation(by: conversationID) else { return .failed }
-        let tools = self.mcpManager.activeTools(excluding: conv.disabledMCPServers)
+        let tools = self.effectiveTools(for: conv)
         let historyForRequest = conv.messages
+        let systemPrompt = self.effectiveSystemPrompt(for: conv)
 
         let displayModel = isFailoverAttempt
             ? "\(OnDeviceFoundationModelClient.modelDisplayName) (Failover)"
@@ -1006,7 +1226,7 @@ public final class AppState {
 
         var receivedAnyOutput = false
         let stream = OnDeviceFoundationModelClient.streamChat(
-            systemPrompt: conv.systemPrompt,
+            systemPrompt: systemPrompt,
             messages: historyForRequest,
             tools: tools,
             generation: generation
@@ -1082,7 +1302,8 @@ public final class AppState {
             msg.toolCalls.append(record)
         }
 
-        let decision = await self.obtainApproval(for: record)
+        let activeConv = self.conversation(by: conversationID)
+        let decision = await self.obtainApproval(for: record, conversation: activeConv)
         if decision == .alwaysAllow {
             let key = AppSettings.toolPermissionKey(serverName: record.serverName, toolName: record.toolName)
             self.settings.alwaysAllowedTools.insert(key)
@@ -1105,10 +1326,11 @@ public final class AppState {
 
         let start = Date()
         do {
+            let scopedArgs = self.scopedToolArgumentsJSON(for: record, conversation: activeConv)
             let result = try await self.mcpManager.callTool(
                 serverName: record.serverName,
                 toolName: record.toolName,
-                argumentsJSON: record.argumentsJSON
+                argumentsJSON: scopedArgs
             )
             let elapsed = Date().timeIntervalSince(start) * 1000.0
             self.updateToolCall(at: insertedIndex, in: assistantMsgID, conversationID: conversationID) { tc in
@@ -1133,7 +1355,89 @@ public final class AppState {
         }
     }
 
-    private func obtainApproval(for record: ToolCallRecord) async -> ToolApprovalDecision {
+    // MARK: - Per-Bot Tool & Prompt Scoping (Gmail Multi-Bot Isolation)
+
+    /// Returns MCP tools visible to a given conversation, enforcing per-bot Gmail access and read/write permissions.
+    public func effectiveTools(for conversation: Conversation?) -> [MCPTool] {
+        let excluded = conversation?.disabledMCPServers ?? []
+        let allTools = mcpManager.activeTools(excluding: excluded)
+        let targetBot = bot(for: conversation)
+        let allowedGmailAccounts = authorizedGmailAccounts(for: targetBot)
+
+        return allTools.filter { tool in
+            if tool.serverName == BotConfig.gmailMCPServerName {
+                guard targetBot.gmailAccess.enabled && !allowedGmailAccounts.isEmpty else {
+                    return false
+                }
+                if BotGmailAccess.writeToolNames.contains(tool.name) {
+                    guard targetBot.gmailAccess.allowWriteTools else { return false }
+                    if tool.name == "create_gmail_draft" {
+                        return allowedGmailAccounts.contains { $0.accessMode.allowsDrafts }
+                    }
+                    return allowedGmailAccounts.contains { $0.accessMode.allowsSendAndModify }
+                }
+            }
+            return true
+        }
+    }
+
+    /// Appends authorized Gmail account context to a bot's system prompt so any bot with Gmail enabled
+    /// knows the exact Personal & Google Workspace accounts it can query.
+    public func effectiveSystemPrompt(for conversation: Conversation) -> String {
+        let targetBot = bot(for: conversation)
+        let allowedAccounts = authorizedGmailAccounts(for: targetBot)
+        guard targetBot.gmailAccess.enabled && !allowedAccounts.isEmpty else {
+            return conversation.systemPrompt
+        }
+
+        let accountLines = allowedAccounts.map { acct in
+            let domainSuffix = acct.accountType == .workspace && !acct.hostedDomain.isEmpty ? ", domain: \(acct.hostedDomain)" : ""
+            return "- \(acct.label) <\(acct.emailAddress)> [\(acct.accountType.displayName)\(domainSuffix), account mode: \(acct.accessMode.shortLabel)]"
+        }.joined(separator: "\n")
+
+        let writeNote = targetBot.gmailAccess.allowWriteTools
+            ? "Write tools are enabled for this bot (prefer drafts over sending unless explicitly asked)."
+            : "This bot has READ-ONLY Gmail access (do not attempt to draft, send, or modify labels)."
+
+        let addendum = """
+
+        [Connected Google Mail Accounts Authorized for This Bot]
+        \(accountLines)
+        \(writeNote)
+        """
+        return conversation.systemPrompt + addendum
+    }
+
+    /// Injects `_allowed_account_ids` into Gmail MCP tool arguments when a bot is scoped to specific accounts.
+    public func scopedToolArgumentsJSON(for record: ToolCallRecord, conversation: Conversation?) -> String {
+        guard record.serverName == BotConfig.gmailMCPServerName else {
+            return record.argumentsJSON
+        }
+        let targetBot = bot(for: conversation)
+        let allowed = authorizedGmailAccounts(for: targetBot)
+        guard !targetBot.gmailAccess.allowedAccountIDs.isEmpty else {
+            return record.argumentsJSON
+        }
+        let idsCSV = allowed.map { $0.id.uuidString }.joined(separator: ",")
+        let baseData = record.argumentsJSON.data(using: .utf8) ?? Data("{}".utf8)
+        var dict = (try? JSONSerialization.jsonObject(with: baseData) as? [String: Any]) ?? [:]
+        dict["_allowed_account_ids"] = idsCSV
+        if let updated = try? JSONSerialization.data(withJSONObject: dict),
+           let str = String(data: updated, encoding: .utf8) {
+            return str
+        }
+        return record.argumentsJSON
+    }
+
+    private func obtainApproval(for record: ToolCallRecord, conversation: Conversation?) async -> ToolApprovalDecision {
+        // 0. Per-bot read-only Gmail auto-approval (write/send/modify tools still require explicit approval)
+        if record.serverName == BotConfig.gmailMCPServerName {
+            let targetBot = bot(for: conversation)
+            if targetBot.gmailAccess.autoApproveReadOnlyTools && BotGmailAccess.readOnlyToolNames.contains(record.toolName) {
+                return .allowOnce
+            }
+        }
+
         // 1. Check server-specific override first
         if let serverCfg = mcpManager.serverConfig(named: record.serverName) {
             switch serverCfg.approvalOverride {

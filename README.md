@@ -17,9 +17,12 @@ Native macOS SwiftUI chat app with full **Model Context Protocol (MCP)** integra
   - Exposes **Tools** (agentic tool-calling loop with inline Allow Once / Always Allow / Deny approval cards + global/per-server auto-approve), **Resources** (picker to attach into messages), and **Prompts** (picker + argument form).
   - Dual editing modes: native Settings UI **and** Claude-Desktop-compatible `mcpServers` JSON editor.
 - **Built-in Bots & Starling Bank MCP (`LHS Sidebar → Bots → Banking`)**:
-  - Dedicated **Bots** section on the left-hand sidebar (`General`, **Banking**, plus custom bots).
+  - Dedicated **Bots** section on the left-hand sidebar (`General`, **Banking**, **Mail**, plus custom bots).
   - Bundled **`StarlingMCPServer`** built with the official **Swift MCP SDK 1.0** (`modelcontextprotocol/swift-sdk`) and Apple **`FoundationModels.Generable` / `FoundationModels.Tool`**, implementing the Pot Watch PRD (read-only Starling API v2, integer-pence math, `Europe/London` calendar + gov.uk England & Wales bank holidays, 14 Dec `RETRYING` fix, payday roll, arrears, watch-list, bills calendar, 15-second digest, and local bill rules — no emailing).
   - **Banking Bot Settings**: stores your read-only Starling Bank Personal Access Token strictly in **macOS Keychain** (`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`, never written to disk JSON), with watched Space name, payday day/override, sandbox toggle, and live Starling connection test.
+- **Multi-Account Google Mail MCP (`Settings → Email (Gmail)` + Multi-Bot Access)**:
+  - Bundled **`GmailMCPServer`** built with **Swift MCP SDK 1.0** + **`FoundationModels.Generable`** supporting **both Personal Gmail (`@gmail.com`) and Google Workspace** accounts via RFC 8252 PKCE loopback OAuth 2.0 (tokens & client secrets stored strictly in device-only **macOS Keychain**).
+  - **Centralized Accounts, Per-Bot Scoping**: add your Personal & Workspace accounts once in `Settings → Email (Gmail)`, then independently configure every Bot (`Mail`, `General`, `Banking`, or custom bots) to access **All Accounts** or **Selected Accounts Only**, with **Read-Only** vs **Read & Draft / Full** permissions enforced at the MCP server layer.
 - **Native macOS Chat UX**:
   - Persistent local history (`~/Library/Application Support/Emerald/`), sidebar search (`⌘K`), rename, delete, and Markdown/JSON export (`⇧⌘E`).
   - Streaming Markdown with syntax-highlighted copyable code blocks and tables.
@@ -33,6 +36,7 @@ Add `https://github.com/bwghughes/emerald.git` as a Swift Package dependency and
 - **`EmeraldLLM`**: Multi-provider streaming LLM layer (`LLMClient` for OpenAI/minillm/Gemini/OpenRouter, native `AnthropicClient`, `OnDeviceFoundationModelClient` with `FoundationModels.Tool` bridging, `LLMRouter` with QoS failover policy, and `KeychainStore`).
 - **`EmeraldUI`**: Cross-platform SwiftUI card widgets (`MarkdownRendererView`, `NativeTableCardView` with KPI Metric Cards & CSV export, `NativeBulletListCardView`, `NativeOrderedListCardView`, `NativeChecklistCardView`, `NativeCalloutCardView`, `CodeBlockView`, `ThinkingDisclosureView`, and `EmeraldBankingSummaryBanner`).
 - **`StarlingPotEngine`**: Standalone read-only Starling Bank API v2 client, England & Wales bank holiday calendar, penny-exact Pot Watch forecasting engine, and `BillRulesStore`.
+- **`GmailEngine`**: Standalone cross-platform Gmail REST API v1 client, RFC 8252 PKCE OAuth 2.0 + token refresh (`Personal` & `Google Workspace`), MIME decoder/composer, and multi-account `GmailAccountRegistry` with per-bot account isolation.
 
 ## Build & Run
 

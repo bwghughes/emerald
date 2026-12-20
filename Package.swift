@@ -13,10 +13,12 @@ let package = Package(
         .library(name: "EmeraldLLM", targets: ["EmeraldLLM"]),
         .library(name: "EmeraldUI", targets: ["EmeraldUI"]),
         .library(name: "StarlingPotEngine", targets: ["StarlingPotEngine"]),
+        .library(name: "GmailEngine", targets: ["GmailEngine"]),
         // App orchestration layer & executables
         .library(name: "EmeraldCore", targets: ["EmeraldCore"]),
         .executable(name: "Emerald", targets: ["Emerald"]),
-        .executable(name: "StarlingMCPServer", targets: ["StarlingMCPServer"])
+        .executable(name: "StarlingMCPServer", targets: ["StarlingMCPServer"]),
+        .executable(name: "GmailMCPServer", targets: ["GmailMCPServer"])
     ],
     dependencies: [
         .package(url: "https://github.com/modelcontextprotocol/swift-sdk.git", from: "1.0.0")
@@ -52,11 +54,19 @@ let package = Package(
             ]
         ),
         .target(
+            name: "GmailEngine",
+            path: "Sources/GmailEngine",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
             name: "EmeraldCore",
             dependencies: [
                 "EmeraldMCP",
                 "EmeraldLLM",
-                "EmeraldUI"
+                "EmeraldUI",
+                "GmailEngine"
             ],
             path: "Sources/EmeraldCore",
             swiftSettings: [
@@ -70,6 +80,17 @@ let package = Package(
                 .product(name: "MCP", package: "swift-sdk")
             ],
             path: "Sources/StarlingMCPServer",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .executableTarget(
+            name: "GmailMCPServer",
+            dependencies: [
+                "GmailEngine",
+                .product(name: "MCP", package: "swift-sdk")
+            ],
+            path: "Sources/GmailMCPServer",
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -95,7 +116,8 @@ let package = Package(
                 "EmeraldLLM",
                 "EmeraldUI",
                 "EmeraldCore",
-                "StarlingPotEngine"
+                "StarlingPotEngine",
+                "GmailEngine"
             ],
             path: "Tests/EmeraldTests",
             swiftSettings: [

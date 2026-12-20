@@ -29,12 +29,18 @@
 		5390AC05C3406638606473A8 /* PotEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF3E9797C5539FF19CCBE8B8 /* PotEngine.swift */; };
 		F58D7E532A90982920376CA0 /* StarlingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14BA3C195483695AB32E37A /* StarlingClient.swift */; };
 		0FD807BC037C2A03F866A85A /* StarlingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95230E91C482AA9917281ECE /* StarlingModels.swift */; };
+		E3DFB4CB45A6E136E1810E2F /* GmailAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB3E4E282AAD06C73F73D11A /* GmailAPIClient.swift */; };
+		72E202898CBE4F4E1C851D34 /* GmailMIME.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEBECB50C98EBED4F80EC9C4 /* GmailMIME.swift */; };
+		58505290D0F7FFA2E0DABE18 /* GmailModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81711FA95BA63A5963643173 /* GmailModels.swift */; };
+		7722A7FC14F736A32B03F7F7 /* GmailOAuthClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55D688778A6483DC9FE85E43 /* GmailOAuthClient.swift */; };
 		5A1D5CA63299EBA3CF1A9967 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */; };
 		A6F223FE12C7E83A553E6EA4 /* BotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4324292E85EF11808755F3 /* BotModels.swift */; };
 		EF854DCDA5C6CFF84A1FD309 /* PersistenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */; };
 		D728475A00E25A8F9F5C2720 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7690456197B95A0609E99A71 /* AppState.swift */; };
 		6030CF374EB7E7AD3C7C8B08 /* StarlingGenerableTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EC1DB9E0C780EB2B2029C11 /* StarlingGenerableTools.swift */; };
 		CE627D5FEF3ECC95444314D0 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C6F8611351531BC15D4214B /* main.swift */; };
+		35EA61567E7CA105584D505E /* GmailGenerableTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 896A4FAAB94B5923CDE355FC /* GmailGenerableTools.swift */; };
+		72E62B7B98C001F1881DAE5C /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5586F2E9D3EA253C6F0774CB /* main.swift */; };
 		CB6E084B1F6F2CCC86090E9D /* EmeraldApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EF2940FBC8731734CCC7C94 /* EmeraldApp.swift */; };
 		F3587FA2CC38C34F33FC2FFF /* ChatInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8084738A0B90417EA2C958C /* ChatInspectorView.swift */; };
 		4CC05A9B14551489892AE4FC /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A050D6DFBA8D775B7782E2EA /* ChatView.swift */; };
@@ -44,29 +50,37 @@
 		07CFF54EF2A7422FB4305F26 /* ServerStatusPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93AB651D4F89E2FD71109E91 /* ServerStatusPopover.swift */; };
 		D48EE70353F36D770EE271E4 /* BotsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8002DDBFFD11853D0633B611 /* BotsSettingsView.swift */; };
 		35C9A6BE1842E8DEB7C41614 /* EndpointsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD35D8E89C4C45BEDB2EB384 /* EndpointsSettingsView.swift */; };
+		3027FCFD6D7CD58182D9999B /* GmailSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63B2C8B37997057D5F3320D0 /* GmailSettingsView.swift */; };
 		57D6879FD095C046ADAE7F49 /* MCPSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B92EB1D2E21C90BF0A53F4F5 /* MCPSettingsView.swift */; };
 		A252F924BB550DC5F120F944 /* PromptsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E214CE3901CD29682EBD36D /* PromptsSettingsView.swift */; };
 		E56FF4C944A48EC4DEF376B5 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AF2725B281560AF9BB33FDC /* SettingsView.swift */; };
 		CBA6B2714EB85C3E202C26D6 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E7ACD6A5FD48D4416227811 /* SidebarView.swift */; };
 		8D6BCE3A34DE52B0E325BC19 /* EmeraldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B014736E1104F9C660A28CD /* EmeraldTests.swift */; };
+		1CA2F7F02E07637E031C6E34 /* GmailMCPTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 324F69BDFA7B2904DA73DA29 /* GmailMCPTests.swift */; };
 		6A864522085B33A5DB9BCBFE /* StarlingPotEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F4A347F948BDFC1D4F65DAC /* StarlingPotEngineTests.swift */; };
 		44B26FF4711F4C46403EE8E9 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = E29A60A876DAE39A10138064 /* AppIcon.icns */; };
-		990A649ECB8D83B861788C57 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = B3D53C86EDC51F5BEB0CD730 /* MCP */; };
+		BAD81416B3CE08BF614BAB2C /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = 55D0304007233FD929407555 /* MCP */; };
+		A3424C30BFAB04720ED7E829 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = EC9B7698B771681C3F870B29 /* MCP */; };
 		CB7F3BADB4642DC5E40CAEC4 /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
 		093852A348E27EF86E3930F2 /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
 		BCD7812EB8211D6622371E8A /* libEmeraldLLM.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C49A565DA794935BD19738 /* libEmeraldLLM.a */; };
 		8230796E43C409005E0CD3BA /* libEmeraldUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */; };
+		1AC304A6369DF0D85623B71A /* libGmailEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 399749FCC85475DB2D70321A /* libGmailEngine.a */; };
 		FC804A7B6259DF569583732E /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
 		32A8CFAAF73651B3243C4FDB /* libEmeraldLLM.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C49A565DA794935BD19738 /* libEmeraldLLM.a */; };
 		6EE4ACBFE2D04FCE6A483CAF /* libEmeraldUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */; };
+		AC628D7A12F288217ED720DD /* libGmailEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 399749FCC85475DB2D70321A /* libGmailEngine.a */; };
 		58017AA467FB337C7832FE72 /* libEmeraldCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */; };
 		D1128BC02BBE3838A7AC170B /* libStarlingPotEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */; };
+		830AB851A3274A03B9C8C005 /* libGmailEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 399749FCC85475DB2D70321A /* libGmailEngine.a */; };
 		1AACC671ADAD9D413BEE7A95 /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
 		04274CDF9B2D9E8ACC96D05D /* libEmeraldLLM.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C49A565DA794935BD19738 /* libEmeraldLLM.a */; };
 		C7795AD731132DCB0AD10F5E /* libEmeraldUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */; };
 		FD9B239C6CBD1F21773374DF /* libEmeraldCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */; };
 		7700E9CE003B364A0BD67C83 /* libStarlingPotEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */; };
-		52668CFDC87A31070E67B5E0 /* StarlingMCPServer in Embed StarlingMCPServer */ = {isa = PBXBuildFile; fileRef = 4414D765633934AE30617EC0 /* StarlingMCPServer */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		704D10BE21B0DB74E9E06998 /* libGmailEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 399749FCC85475DB2D70321A /* libGmailEngine.a */; };
+		52668CFDC87A31070E67B5E0 /* StarlingMCPServer in Embed MCP Servers */ = {isa = PBXBuildFile; fileRef = 4414D765633934AE30617EC0 /* StarlingMCPServer */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
+		2E2ACE8656DA0E928D3CB745 /* GmailMCPServer in Embed MCP Servers */ = {isa = PBXBuildFile; fileRef = 7A4EDCDBC9867210816FF71E /* GmailMCPServer */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -98,12 +112,26 @@
 			remoteGlobalIDString = 8B9F38AE1CD5D445CC7206EA;
 			remoteInfo = EmeraldUI;
 		};
+		6004ECFDE8BA22423DF68D47 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9F8B28C3BBAFF6A74E51119F;
+			remoteInfo = GmailEngine;
+		};
 		C865ECB9BC01581CD3906FA1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 232643D533A586CF705ED64E;
 			remoteInfo = StarlingPotEngine;
+		};
+		6CF5BD1F6DB13F00C98C51CE /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9F8B28C3BBAFF6A74E51119F;
+			remoteInfo = GmailEngine;
 		};
 		D43AB53DEAA2775F0A1CEB7F /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -126,6 +154,13 @@
 			remoteGlobalIDString = 8B9F38AE1CD5D445CC7206EA;
 			remoteInfo = EmeraldUI;
 		};
+		45080C907330549086449054 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9F8B28C3BBAFF6A74E51119F;
+			remoteInfo = GmailEngine;
+		};
 		635915EBD90765114FD66124 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
@@ -139,6 +174,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = DC7C7FE042F414CB4677D682;
 			remoteInfo = StarlingMCPServer;
+		};
+		788B39C56A6A9B593B1343D6 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DCBC6598226BAB7FFC111F84;
+			remoteInfo = GmailMCPServer;
 		};
 		842C2EC40C455B38555218B8 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -175,6 +217,13 @@
 			remoteGlobalIDString = 232643D533A586CF705ED64E;
 			remoteInfo = StarlingPotEngine;
 		};
+		AA497D407565209F85F2E094 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9F8B28C3BBAFF6A74E51119F;
+			remoteInfo = GmailEngine;
+		};
 		30232D38B762B59BF13F5695 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
@@ -182,18 +231,26 @@
 			remoteGlobalIDString = DC7C7FE042F414CB4677D682;
 			remoteInfo = StarlingMCPServer;
 		};
+		869474CCEBDFFC1353FC6C32 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DCBC6598226BAB7FFC111F84;
+			remoteInfo = GmailMCPServer;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
-		756401C657F42B1B4B01A41A /* Embed StarlingMCPServer */ = {
+		BEE2A4ADAC6D97D24F1B7971 /* Embed MCP Servers */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
 			dstPath = "";
 			dstSubfolderSpec = 6;
 			files = (
-				52668CFDC87A31070E67B5E0 /* StarlingMCPServer in Embed StarlingMCPServer */,
+				52668CFDC87A31070E67B5E0 /* StarlingMCPServer in Embed MCP Servers */,
+				2E2ACE8656DA0E928D3CB745 /* GmailMCPServer in Embed MCP Servers */,
 			);
-			name = "Embed StarlingMCPServer";
+			name = "Embed MCP Servers";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
@@ -221,12 +278,18 @@
 		FF3E9797C5539FF19CCBE8B8 /* PotEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PotEngine.swift"; path = "Sources/StarlingPotEngine/PotEngine.swift"; sourceTree = SOURCE_ROOT; };
 		A14BA3C195483695AB32E37A /* StarlingClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingClient.swift"; path = "Sources/StarlingPotEngine/StarlingClient.swift"; sourceTree = SOURCE_ROOT; };
 		95230E91C482AA9917281ECE /* StarlingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingModels.swift"; path = "Sources/StarlingPotEngine/StarlingModels.swift"; sourceTree = SOURCE_ROOT; };
+		BB3E4E282AAD06C73F73D11A /* GmailAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailAPIClient.swift"; path = "Sources/GmailEngine/GmailAPIClient.swift"; sourceTree = SOURCE_ROOT; };
+		CEBECB50C98EBED4F80EC9C4 /* GmailMIME.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailMIME.swift"; path = "Sources/GmailEngine/GmailMIME.swift"; sourceTree = SOURCE_ROOT; };
+		81711FA95BA63A5963643173 /* GmailModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailModels.swift"; path = "Sources/GmailEngine/GmailModels.swift"; sourceTree = SOURCE_ROOT; };
+		55D688778A6483DC9FE85E43 /* GmailOAuthClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailOAuthClient.swift"; path = "Sources/GmailEngine/GmailOAuthClient.swift"; sourceTree = SOURCE_ROOT; };
 		F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppSettings.swift"; path = "Sources/EmeraldCore/Models/AppSettings.swift"; sourceTree = SOURCE_ROOT; };
 		CA4324292E85EF11808755F3 /* BotModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BotModels.swift"; path = "Sources/EmeraldCore/Models/BotModels.swift"; sourceTree = SOURCE_ROOT; };
 		148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PersistenceStore.swift"; path = "Sources/EmeraldCore/Services/PersistenceStore.swift"; sourceTree = SOURCE_ROOT; };
 		7690456197B95A0609E99A71 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppState.swift"; path = "Sources/EmeraldCore/State/AppState.swift"; sourceTree = SOURCE_ROOT; };
 		6EC1DB9E0C780EB2B2029C11 /* StarlingGenerableTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingGenerableTools.swift"; path = "Sources/StarlingMCPServer/StarlingGenerableTools.swift"; sourceTree = SOURCE_ROOT; };
 		3C6F8611351531BC15D4214B /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "main.swift"; path = "Sources/StarlingMCPServer/main.swift"; sourceTree = SOURCE_ROOT; };
+		896A4FAAB94B5923CDE355FC /* GmailGenerableTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailGenerableTools.swift"; path = "Sources/GmailMCPServer/GmailGenerableTools.swift"; sourceTree = SOURCE_ROOT; };
+		5586F2E9D3EA253C6F0774CB /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "main.swift"; path = "Sources/GmailMCPServer/main.swift"; sourceTree = SOURCE_ROOT; };
 		2EF2940FBC8731734CCC7C94 /* EmeraldApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EmeraldApp.swift"; path = "Sources/Emerald/EmeraldApp.swift"; sourceTree = SOURCE_ROOT; };
 		B8084738A0B90417EA2C958C /* ChatInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatInspectorView.swift"; path = "Sources/Emerald/Views/ChatInspectorView.swift"; sourceTree = SOURCE_ROOT; };
 		A050D6DFBA8D775B7782E2EA /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatView.swift"; path = "Sources/Emerald/Views/ChatView.swift"; sourceTree = SOURCE_ROOT; };
@@ -236,11 +299,13 @@
 		93AB651D4F89E2FD71109E91 /* ServerStatusPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ServerStatusPopover.swift"; path = "Sources/Emerald/Views/ServerStatusPopover.swift"; sourceTree = SOURCE_ROOT; };
 		8002DDBFFD11853D0633B611 /* BotsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BotsSettingsView.swift"; path = "Sources/Emerald/Views/Settings/BotsSettingsView.swift"; sourceTree = SOURCE_ROOT; };
 		BD35D8E89C4C45BEDB2EB384 /* EndpointsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EndpointsSettingsView.swift"; path = "Sources/Emerald/Views/Settings/EndpointsSettingsView.swift"; sourceTree = SOURCE_ROOT; };
+		63B2C8B37997057D5F3320D0 /* GmailSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailSettingsView.swift"; path = "Sources/Emerald/Views/Settings/GmailSettingsView.swift"; sourceTree = SOURCE_ROOT; };
 		B92EB1D2E21C90BF0A53F4F5 /* MCPSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPSettingsView.swift"; path = "Sources/Emerald/Views/Settings/MCPSettingsView.swift"; sourceTree = SOURCE_ROOT; };
 		2E214CE3901CD29682EBD36D /* PromptsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PromptsSettingsView.swift"; path = "Sources/Emerald/Views/Settings/PromptsSettingsView.swift"; sourceTree = SOURCE_ROOT; };
 		7AF2725B281560AF9BB33FDC /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "Sources/Emerald/Views/Settings/SettingsView.swift"; sourceTree = SOURCE_ROOT; };
 		7E7ACD6A5FD48D4416227811 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SidebarView.swift"; path = "Sources/Emerald/Views/SidebarView.swift"; sourceTree = SOURCE_ROOT; };
 		3B014736E1104F9C660A28CD /* EmeraldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EmeraldTests.swift"; path = "Tests/EmeraldTests/EmeraldTests.swift"; sourceTree = SOURCE_ROOT; };
+		324F69BDFA7B2904DA73DA29 /* GmailMCPTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailMCPTests.swift"; path = "Tests/EmeraldTests/GmailMCPTests.swift"; sourceTree = SOURCE_ROOT; };
 		8F4A347F948BDFC1D4F65DAC /* StarlingPotEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingPotEngineTests.swift"; path = "Tests/EmeraldTests/StarlingPotEngineTests.swift"; sourceTree = SOURCE_ROOT; };
 		7F0954C483FE8E477E3C2902 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Resources/Info.plist; sourceTree = SOURCE_ROOT; };
 		E29A60A876DAE39A10138064 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; name = AppIcon.icns; path = Resources/AppIcon.icns; sourceTree = SOURCE_ROOT; };
@@ -248,8 +313,10 @@
 		B2C49A565DA794935BD19738 /* libEmeraldLLM.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldLLM.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldUI.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libStarlingPotEngine.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		399749FCC85475DB2D70321A /* libGmailEngine.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libGmailEngine.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		4414D765633934AE30617EC0 /* StarlingMCPServer */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = StarlingMCPServer; sourceTree = BUILT_PRODUCTS_DIR; };
+		7A4EDCDBC9867210816FF71E /* GmailMCPServer */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = GmailMCPServer; sourceTree = BUILT_PRODUCTS_DIR; };
 		D9B360E6F25EBA64425486D9 /* Emerald.app */ = {isa = PBXFileReference; explicitFileType = "wrapper.application"; includeInIndex = 0; path = Emerald.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		37275C31845C24C197D02DE5 /* EmeraldTests.xctest */ = {isa = PBXFileReference; explicitFileType = "wrapper.cfbundle"; includeInIndex = 0; path = EmeraldTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -284,6 +351,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E855FCC84700318E8612FFC6 /* Frameworks (GmailEngine) */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		3B4ECC462BF7C47DFE5C8EF2 /* Frameworks (EmeraldCore) */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -291,6 +365,7 @@
 				093852A348E27EF86E3930F2 /* libEmeraldMCP.a in Frameworks */,
 				BCD7812EB8211D6622371E8A /* libEmeraldLLM.a in Frameworks */,
 				8230796E43C409005E0CD3BA /* libEmeraldUI.a in Frameworks */,
+				1AC304A6369DF0D85623B71A /* libGmailEngine.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -299,7 +374,16 @@
 			buildActionMask = 2147483647;
 			files = (
 				D1128BC02BBE3838A7AC170B /* libStarlingPotEngine.a in Frameworks */,
-				990A649ECB8D83B861788C57 /* MCP in Frameworks */,
+				BAD81416B3CE08BF614BAB2C /* MCP in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B8278AE12FA91BEA79DB4CCB /* Frameworks (GmailMCPServer) */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				830AB851A3274A03B9C8C005 /* libGmailEngine.a in Frameworks */,
+				A3424C30BFAB04720ED7E829 /* MCP in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -311,6 +395,7 @@
 				32A8CFAAF73651B3243C4FDB /* libEmeraldLLM.a in Frameworks */,
 				FC804A7B6259DF569583732E /* libEmeraldMCP.a in Frameworks */,
 				6EE4ACBFE2D04FCE6A483CAF /* libEmeraldUI.a in Frameworks */,
+				AC628D7A12F288217ED720DD /* libGmailEngine.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -323,6 +408,7 @@
 				1AACC671ADAD9D413BEE7A95 /* libEmeraldMCP.a in Frameworks */,
 				C7795AD731132DCB0AD10F5E /* libEmeraldUI.a in Frameworks */,
 				7700E9CE003B364A0BD67C83 /* libStarlingPotEngine.a in Frameworks */,
+				704D10BE21B0DB74E9E06998 /* libGmailEngine.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -347,6 +433,8 @@
 				083E17F18921E3FD358235E3 /* EmeraldLLM */,
 				663FBE8FBFF341BE19093909 /* EmeraldMCP */,
 				2225F1FF0DA3D131EBFD9C6A /* EmeraldUI */,
+				65D3733B5DA2ED4D8E749B66 /* GmailEngine */,
+				1A420389DADFEFC895F11185 /* GmailMCPServer */,
 				AFDD9C09EF3ACBF506B3D022 /* StarlingPotEngine */,
 				AD5ABE31F3CA5C049DAEA331 /* StarlingMCPServer */,
 			);
@@ -374,11 +462,13 @@
 			isa = PBXGroup;
 			children = (
 				D9B360E6F25EBA64425486D9 /* Emerald.app */,
+				7A4EDCDBC9867210816FF71E /* GmailMCPServer */,
 				4414D765633934AE30617EC0 /* StarlingMCPServer */,
 				16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */,
 				B2C49A565DA794935BD19738 /* libEmeraldLLM.a */,
 				D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */,
 				FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */,
+				399749FCC85475DB2D70321A /* libGmailEngine.a */,
 				83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */,
 				37275C31845C24C197D02DE5 /* EmeraldTests.xctest */,
 			);
@@ -435,6 +525,17 @@
 			name = "StarlingPotEngine";
 			sourceTree = "<group>";
 		};
+		65D3733B5DA2ED4D8E749B66 /* GmailEngine */ = {
+			isa = PBXGroup;
+			children = (
+				BB3E4E282AAD06C73F73D11A /* GmailAPIClient.swift */,
+				CEBECB50C98EBED4F80EC9C4 /* GmailMIME.swift */,
+				81711FA95BA63A5963643173 /* GmailModels.swift */,
+				55D688778A6483DC9FE85E43 /* GmailOAuthClient.swift */,
+			);
+			name = "GmailEngine";
+			sourceTree = "<group>";
+		};
 		AE33769ABF6B581AFCAB2611 /* EmeraldCore */ = {
 			isa = PBXGroup;
 			children = (
@@ -455,6 +556,15 @@
 			name = "StarlingMCPServer";
 			sourceTree = "<group>";
 		};
+		1A420389DADFEFC895F11185 /* GmailMCPServer */ = {
+			isa = PBXGroup;
+			children = (
+				896A4FAAB94B5923CDE355FC /* GmailGenerableTools.swift */,
+				5586F2E9D3EA253C6F0774CB /* main.swift */,
+			);
+			name = "GmailMCPServer";
+			sourceTree = "<group>";
+		};
 		B540E403AFD8D793F8643F17 /* Emerald */ = {
 			isa = PBXGroup;
 			children = (
@@ -467,6 +577,7 @@
 				93AB651D4F89E2FD71109E91 /* ServerStatusPopover.swift */,
 				8002DDBFFD11853D0633B611 /* BotsSettingsView.swift */,
 				BD35D8E89C4C45BEDB2EB384 /* EndpointsSettingsView.swift */,
+				63B2C8B37997057D5F3320D0 /* GmailSettingsView.swift */,
 				B92EB1D2E21C90BF0A53F4F5 /* MCPSettingsView.swift */,
 				2E214CE3901CD29682EBD36D /* PromptsSettingsView.swift */,
 				7AF2725B281560AF9BB33FDC /* SettingsView.swift */,
@@ -479,6 +590,7 @@
 			isa = PBXGroup;
 			children = (
 				3B014736E1104F9C660A28CD /* EmeraldTests.swift */,
+				324F69BDFA7B2904DA73DA29 /* GmailMCPTests.swift */,
 				8F4A347F948BDFC1D4F65DAC /* StarlingPotEngineTests.swift */,
 			);
 			name = "EmeraldTests";
@@ -552,6 +664,22 @@
 			productReference = 83C00113E40580ACF98DA612 /* StarlingPotEngine */;
 			productType = "com.apple.product-type.library.static";
 		};
+		9F8B28C3BBAFF6A74E51119F /* GmailEngine */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BDC96ED2689A44E77525C8A4 /* Build configuration list for PBXNativeTarget "GmailEngine" */;
+			buildPhases = (
+				61DEE05826BE2AB477F90B6F /* Sources */,
+				E855FCC84700318E8612FFC6 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GmailEngine;
+			productName = GmailEngine;
+			productReference = 399749FCC85475DB2D70321A /* GmailEngine */;
+			productType = "com.apple.product-type.library.static";
+		};
 		E1C831C70881090E4B9A1596 /* EmeraldCore */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = B5724EFBB7D911429FC9FA2D /* Build configuration list for PBXNativeTarget "EmeraldCore" */;
@@ -565,6 +693,7 @@
 				45440DEB442B24D40094C1F5 /* EmeraldMCP */,
 				AD33FA5AA2669482C0B0BE96 /* EmeraldLLM */,
 				11458EEA86A76D8954889AFA /* EmeraldUI */,
+				DA2541EB8F4FFAC938058326 /* GmailEngine */,
 			);
 			name = EmeraldCore;
 			productName = EmeraldCore;
@@ -585,10 +714,30 @@
 			);
 			name = StarlingMCPServer;
 			packageProductDependencies = (
-				B3D53C86EDC51F5BEB0CD730 /* MCP */,
+				55D0304007233FD929407555 /* MCP */,
 			);
 			productName = StarlingMCPServer;
 			productReference = 4414D765633934AE30617EC0 /* StarlingMCPServer */;
+			productType = "com.apple.product-type.tool";
+		};
+		DCBC6598226BAB7FFC111F84 /* GmailMCPServer */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B0BF7B36484028B8A46342DE /* Build configuration list for PBXNativeTarget "GmailMCPServer" */;
+			buildPhases = (
+				3E8801672E4E530280B84376 /* Sources */,
+				B8278AE12FA91BEA79DB4CCB /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				621DFC5E83982F7DA72F4073 /* GmailEngine */,
+			);
+			name = GmailMCPServer;
+			packageProductDependencies = (
+				EC9B7698B771681C3F870B29 /* MCP */,
+			);
+			productName = GmailMCPServer;
+			productReference = 7A4EDCDBC9867210816FF71E /* GmailMCPServer */;
 			productType = "com.apple.product-type.tool";
 		};
 		A6CCBF8D748520D14C2DEFB9 /* Emerald */ = {
@@ -598,7 +747,7 @@
 				C68A856D0FD73064770EC513 /* Sources */,
 				D1601C0E70EBC56CB0E4755E /* Frameworks */,
 				7B933779E4079533EE1B2169 /* Resources */,
-				756401C657F42B1B4B01A41A /* Embed StarlingMCPServer */,
+				BEE2A4ADAC6D97D24F1B7971 /* Embed MCP Servers */,
 			);
 			buildRules = (
 			);
@@ -606,8 +755,10 @@
 				676537C2423C5F06E45848FF /* EmeraldMCP */,
 				5DBF7A25892D55F56E3DEFFE /* EmeraldLLM */,
 				EBE6FAB291750DA729EB874F /* EmeraldUI */,
+				7EA896647DDF2C9998F2E5A4 /* GmailEngine */,
 				40AA77FAB51FC6BE44EA2605 /* EmeraldCore */,
 				56553F569DF25957F468CE9A /* StarlingMCPServer */,
+				AC1ACB43CBDBC785EF7FA42E /* GmailMCPServer */,
 			);
 			name = Emerald;
 			productName = Emerald;
@@ -629,7 +780,9 @@
 				3180B6894B70E55039BC72A3 /* EmeraldUI */,
 				4B083D2F74BA99789D4B75E8 /* EmeraldCore */,
 				70B4B07DD42BB95040CD6806 /* StarlingPotEngine */,
+				864E222BE9889C88FC5F11C8 /* GmailEngine */,
 				D09E9D9671992114D263D7CE /* StarlingMCPServer */,
+				10268A69A8694FD36DEC2104 /* GmailMCPServer */,
 			);
 			name = EmeraldTests;
 			productName = EmeraldTests;
@@ -663,11 +816,13 @@
 			projectRoot = "";
 			targets = (
 				A6CCBF8D748520D14C2DEFB9 /* Emerald */,
+				DCBC6598226BAB7FFC111F84 /* GmailMCPServer */,
 				DC7C7FE042F414CB4677D682 /* StarlingMCPServer */,
 				E1C831C70881090E4B9A1596 /* EmeraldCore */,
 				EA44C03C3BB7B1B3F6A9A946 /* EmeraldLLM */,
 				1555E69F1DBF943C7E3CDE32 /* EmeraldMCP */,
 				8B9F38AE1CD5D445CC7206EA /* EmeraldUI */,
+				9F8B28C3BBAFF6A74E51119F /* GmailEngine */,
 				232643D533A586CF705ED64E /* StarlingPotEngine */,
 				028C3E31D0176C41A0AF117C /* EmeraldTests */,
 			);
@@ -736,6 +891,17 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		61DEE05826BE2AB477F90B6F /* Sources (GmailEngine) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E3DFB4CB45A6E136E1810E2F /* GmailAPIClient.swift in Sources */,
+				72E202898CBE4F4E1C851D34 /* GmailMIME.swift in Sources */,
+				58505290D0F7FFA2E0DABE18 /* GmailModels.swift in Sources */,
+				7722A7FC14F736A32B03F7F7 /* GmailOAuthClient.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		77453AE26CA343E72C10C662 /* Sources (EmeraldCore) */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -756,6 +922,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		3E8801672E4E530280B84376 /* Sources (GmailMCPServer) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				35EA61567E7CA105584D505E /* GmailGenerableTools.swift in Sources */,
+				72E62B7B98C001F1881DAE5C /* main.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		C68A856D0FD73064770EC513 /* Sources (Emerald) */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -769,6 +944,7 @@
 				07CFF54EF2A7422FB4305F26 /* ServerStatusPopover.swift in Sources */,
 				D48EE70353F36D770EE271E4 /* BotsSettingsView.swift in Sources */,
 				35C9A6BE1842E8DEB7C41614 /* EndpointsSettingsView.swift in Sources */,
+				3027FCFD6D7CD58182D9999B /* GmailSettingsView.swift in Sources */,
 				57D6879FD095C046ADAE7F49 /* MCPSettingsView.swift in Sources */,
 				A252F924BB550DC5F120F944 /* PromptsSettingsView.swift in Sources */,
 				E56FF4C944A48EC4DEF376B5 /* SettingsView.swift in Sources */,
@@ -781,6 +957,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				8D6BCE3A34DE52B0E325BC19 /* EmeraldTests.swift in Sources */,
+				1CA2F7F02E07637E031C6E34 /* GmailMCPTests.swift in Sources */,
 				6A864522085B33A5DB9BCBFE /* StarlingPotEngineTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -808,10 +985,20 @@
 			target = 8B9F38AE1CD5D445CC7206EA /* EmeraldUI */;
 			targetProxy = 8B11DB364CF9509DA4991156 /* PBXContainerItemProxy */;
 		};
+		DA2541EB8F4FFAC938058326 /* PBXTargetDependency (GmailEngine) */ = {
+			isa = PBXTargetDependency;
+			target = 9F8B28C3BBAFF6A74E51119F /* GmailEngine */;
+			targetProxy = 6004ECFDE8BA22423DF68D47 /* PBXContainerItemProxy */;
+		};
 		3CD629A44A63C51302510333 /* PBXTargetDependency (StarlingPotEngine) */ = {
 			isa = PBXTargetDependency;
 			target = 232643D533A586CF705ED64E /* StarlingPotEngine */;
 			targetProxy = C865ECB9BC01581CD3906FA1 /* PBXContainerItemProxy */;
+		};
+		621DFC5E83982F7DA72F4073 /* PBXTargetDependency (GmailEngine) */ = {
+			isa = PBXTargetDependency;
+			target = 9F8B28C3BBAFF6A74E51119F /* GmailEngine */;
+			targetProxy = 6CF5BD1F6DB13F00C98C51CE /* PBXContainerItemProxy */;
 		};
 		676537C2423C5F06E45848FF /* PBXTargetDependency (EmeraldMCP) */ = {
 			isa = PBXTargetDependency;
@@ -828,6 +1015,11 @@
 			target = 8B9F38AE1CD5D445CC7206EA /* EmeraldUI */;
 			targetProxy = 523B85475664094CF32F7934 /* PBXContainerItemProxy */;
 		};
+		7EA896647DDF2C9998F2E5A4 /* PBXTargetDependency (GmailEngine) */ = {
+			isa = PBXTargetDependency;
+			target = 9F8B28C3BBAFF6A74E51119F /* GmailEngine */;
+			targetProxy = 45080C907330549086449054 /* PBXContainerItemProxy */;
+		};
 		40AA77FAB51FC6BE44EA2605 /* PBXTargetDependency (EmeraldCore) */ = {
 			isa = PBXTargetDependency;
 			target = E1C831C70881090E4B9A1596 /* EmeraldCore */;
@@ -837,6 +1029,11 @@
 			isa = PBXTargetDependency;
 			target = DC7C7FE042F414CB4677D682 /* StarlingMCPServer */;
 			targetProxy = 711ED9FC1E0423EF643695E6 /* PBXContainerItemProxy */;
+		};
+		AC1ACB43CBDBC785EF7FA42E /* PBXTargetDependency (GmailMCPServer) */ = {
+			isa = PBXTargetDependency;
+			target = DCBC6598226BAB7FFC111F84 /* GmailMCPServer */;
+			targetProxy = 788B39C56A6A9B593B1343D6 /* PBXContainerItemProxy */;
 		};
 		84E7C7701446B26013286C96 /* PBXTargetDependency (EmeraldMCP) */ = {
 			isa = PBXTargetDependency;
@@ -863,10 +1060,20 @@
 			target = 232643D533A586CF705ED64E /* StarlingPotEngine */;
 			targetProxy = E61C888672BEC7868EF9FA44 /* PBXContainerItemProxy */;
 		};
+		864E222BE9889C88FC5F11C8 /* PBXTargetDependency (GmailEngine) */ = {
+			isa = PBXTargetDependency;
+			target = 9F8B28C3BBAFF6A74E51119F /* GmailEngine */;
+			targetProxy = AA497D407565209F85F2E094 /* PBXContainerItemProxy */;
+		};
 		D09E9D9671992114D263D7CE /* PBXTargetDependency (StarlingMCPServer) */ = {
 			isa = PBXTargetDependency;
 			target = DC7C7FE042F414CB4677D682 /* StarlingMCPServer */;
 			targetProxy = 30232D38B762B59BF13F5695 /* PBXContainerItemProxy */;
+		};
+		10268A69A8694FD36DEC2104 /* PBXTargetDependency (GmailMCPServer) */ = {
+			isa = PBXTargetDependency;
+			target = DCBC6598226BAB7FFC111F84 /* GmailMCPServer */;
+			targetProxy = 869474CCEBDFFC1353FC6C32 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -977,6 +1184,22 @@
 			};
 			name = Release;
 		};
+		645615C37D30723B0EB97277 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Debug;
+		};
+		67EE37B0AC94ED1470FDEF71 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Release;
+		};
 		2ABBF4D7FDF8DB86CEBCEBAB /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1003,6 +1226,24 @@
 			name = Debug;
 		};
 		EAC6E68705119E6EAA49BCB9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				OTHER_LDFLAGS = ("-weak_framework", "FoundationModels");
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Release;
+		};
+		2CAC08EEEB96C5AA8CD0D8E8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				OTHER_LDFLAGS = ("-weak_framework", "FoundationModels");
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Debug;
+		};
+		D63DF260BBB2D54CF5DFEA98 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				OTHER_LDFLAGS = ("-weak_framework", "FoundationModels");
@@ -1113,6 +1354,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		BDC96ED2689A44E77525C8A4 /* Build configuration list for PBXNativeTarget "GmailEngine" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				645615C37D30723B0EB97277 /* Debug */,
+				67EE37B0AC94ED1470FDEF71 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		B5724EFBB7D911429FC9FA2D /* Build configuration list for PBXNativeTarget "EmeraldCore" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1127,6 +1377,15 @@
 			buildConfigurations = (
 				B47904A36697FCD26B4D320B /* Debug */,
 				EAC6E68705119E6EAA49BCB9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B0BF7B36484028B8A46342DE /* Build configuration list for PBXNativeTarget "GmailMCPServer" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2CAC08EEEB96C5AA8CD0D8E8 /* Debug */,
+				D63DF260BBB2D54CF5DFEA98 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -1163,7 +1422,12 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		B3D53C86EDC51F5BEB0CD730 /* MCP */ = {
+		55D0304007233FD929407555 /* MCP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A4EDE3B99A0136A676DEC675 /* XCRemoteSwiftPackageReference "swift-sdk" */;
+			productName = MCP;
+		};
+		EC9B7698B771681C3F870B29 /* MCP */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = A4EDE3B99A0136A676DEC675 /* XCRemoteSwiftPackageReference "swift-sdk" */;
 			productName = MCP;
