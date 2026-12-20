@@ -1,15 +1,17 @@
 import SwiftUI
-import AppKit
-import EmeraldCore
 
 // MARK: - Native Inset-Grouped Bullet List Card
 
-struct NativeBulletListCardView: View {
-    let items: [String]
+public struct NativeBulletListCardView: View {
+    public let items: [String]
     @State private var hoveredIndex: Int?
     @State private var copied = false
 
-    var body: some View {
+    public init(items: [String]) {
+        self.items = items
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { idx, item in
                 if idx > 0 {
@@ -66,7 +68,7 @@ struct NativeBulletListCardView: View {
                 }
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.75))
+        .background(Color.emeraldCardBackground.opacity(0.75))
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -87,11 +89,15 @@ struct NativeBulletListCardView: View {
 
 // MARK: - Native Numbered Step / Ordered List Card
 
-struct NativeOrderedListCardView: View {
-    let items: [OrderedListItem]
+public struct NativeOrderedListCardView: View {
+    public let items: [OrderedListItem]
     @State private var hoveredIndex: Int?
 
-    var body: some View {
+    public init(items: [OrderedListItem]) {
+        self.items = items
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(Array(items.enumerated()), id: \.offset) { idx, item in
                 if idx > 0 {
@@ -124,7 +130,7 @@ struct NativeOrderedListCardView: View {
                 }
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.75))
+        .background(Color.emeraldCardBackground.opacity(0.75))
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -145,14 +151,18 @@ struct NativeOrderedListCardView: View {
 
 // MARK: - Native Checklist Card (- [ ] / - [x])
 
-struct NativeChecklistCardView: View {
-    let items: [ChecklistItem]
+public struct NativeChecklistCardView: View {
+    public let items: [ChecklistItem]
+
+    public init(items: [ChecklistItem]) {
+        self.items = items
+    }
 
     private var completedCount: Int {
         items.filter(\.isChecked).count
     }
 
-    var body: some View {
+    public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Image(systemName: "checklist")
@@ -198,7 +208,7 @@ struct NativeChecklistCardView: View {
                 .padding(.vertical, 8)
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.8))
+        .background(Color.emeraldCardBackground.opacity(0.8))
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -219,8 +229,12 @@ struct NativeChecklistCardView: View {
 
 // MARK: - Native Callout Card (Blockquotes)
 
-struct NativeCalloutCardView: View {
-    let text: String
+public struct NativeCalloutCardView: View {
+    public let text: String
+
+    public init(text: String) {
+        self.text = text
+    }
 
     private var style: (icon: String, tint: Color, label: String?) {
         let lower = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -239,7 +253,7 @@ struct NativeCalloutCardView: View {
         return ("quote.opening", Color.emeraldAccent, nil)
     }
 
-    var body: some View {
+    public var body: some View {
         let st = style
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: st.icon)

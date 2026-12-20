@@ -1,4 +1,5 @@
 import Foundation
+import EmeraldMCP
 
 // MARK: - Anthropic Messages API Request DTOs
 

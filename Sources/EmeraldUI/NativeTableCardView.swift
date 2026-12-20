@@ -1,13 +1,17 @@
 import SwiftUI
-import AppKit
-import EmeraldCore
 
 // MARK: - Native SwiftUI Table & Metric Card Widget
 
-struct NativeTableCardView: View {
-    let headers: [String]
-    let alignments: [MarkdownColumnAlignment]
-    let rows: [[String]]
+public struct NativeTableCardView: View {
+    public let headers: [String]
+    public let alignments: [MarkdownColumnAlignment]
+    public let rows: [[String]]
+
+    public init(headers: [String], alignments: [MarkdownColumnAlignment], rows: [[String]]) {
+        self.headers = headers
+        self.alignments = alignments
+        self.rows = rows
+    }
 
     enum DisplayStyle: String, CaseIterable {
         case cards = "Cards"
@@ -45,7 +49,7 @@ struct NativeTableCardView: View {
         }
     }
 
-    var body: some View {
+    public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             cardHeader
 
@@ -57,7 +61,7 @@ struct NativeTableCardView: View {
                 nativeGridTable
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.85))
+        .background(Color.emeraldCardBackground.opacity(0.85))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -390,8 +394,7 @@ struct NativeTableCardView: View {
         for item in filteredRows {
             lines.append(item.row.map(escapeCSV).joined(separator: ","))
         }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(lines.joined(separator: "\n"), forType: .string)
+        EmeraldClipboard.copy(lines.joined(separator: "\n"))
         copiedCSV = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             copiedCSV = false
@@ -401,11 +404,11 @@ struct NativeTableCardView: View {
 
 // MARK: - Semantic Status Badge Matcher
 
-struct StatusBadgeStyle {
-    let label: String
-    let color: Color
+public struct StatusBadgeStyle: Sendable {
+    public let label: String
+    public let color: Color
 
-    static func match(_ raw: String) -> StatusBadgeStyle? {
+    public static func match(_ raw: String) -> StatusBadgeStyle? {
         let upper = raw.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
         switch upper {
         case "RETRYING":

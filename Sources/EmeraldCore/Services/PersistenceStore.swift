@@ -1,6 +1,8 @@
 import Foundation
+import EmeraldLLM
+import EmeraldMCP
 
-public final class PersistenceStore: Sendable {
+public final class PersistenceStore: MCPServerConfigStore, Sendable {
     public let baseDirectory: URL
     public let settingsURL: URL
     public let mcpServersURL: URL

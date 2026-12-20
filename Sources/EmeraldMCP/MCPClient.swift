@@ -17,7 +17,11 @@ public actor MCPClient {
         self.config = config
         switch config.transport {
         case .stdio:
+            #if os(macOS)
             self.transport = StdioMCPTransport(config: config, onLog: onLog)
+            #else
+            self.transport = UnsupportedMCPTransport(message: "Stdio MCP servers are only supported on macOS. Use Streamable HTTP / SSE on iOS.")
+            #endif
         case .http:
             self.transport = StreamableHTTPMCPTransport(config: config, onLog: onLog)
         }

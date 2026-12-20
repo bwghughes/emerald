@@ -63,8 +63,22 @@ public protocol MCPTransport: Sendable {
     func stop() async
 }
 
-// MARK: - Stdio Transport
+public actor UnsupportedMCPTransport: MCPTransport {
+    private let message: String
+    public init(message: String) { self.message = message }
+    public func start() async throws { throw MCPTransportError.invalidConfiguration(message) }
+    public func sendRequest(id: Int, method: String, params: JSONValue?, timeoutSeconds: Double) async throws -> JSONValue {
+        throw MCPTransportError.invalidConfiguration(message)
+    }
+    public func sendNotification(method: String, params: JSONValue?) async throws {
+        throw MCPTransportError.invalidConfiguration(message)
+    }
+    public func stop() async {}
+}
 
+// MARK: - Stdio Transport (macOS)
+
+#if os(macOS)
 public actor StdioMCPTransport: MCPTransport {
     private let config: MCPServerConfig
     private let onLog: @Sendable (String) -> Void
@@ -315,6 +329,7 @@ public actor StdioMCPTransport: MCPTransport {
         pending.removeAll()
     }
 }
+#endif
 
 // MARK: - Streamable HTTP / Legacy SSE Transport
 

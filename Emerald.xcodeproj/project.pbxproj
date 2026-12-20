@@ -7,36 +7,39 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		5A1D5CA63299EBA3CF1A9967 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */; };
-		A6F223FE12C7E83A553E6EA4 /* BotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4324292E85EF11808755F3 /* BotModels.swift */; };
-		13A37E043B9CBFDE29497095 /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E0414706F125144D0FFDD9 /* ChatModels.swift */; };
-		40AD03706DBF26820B20150B /* MCPModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC4BE64553B3A9A8D4C8AE25 /* MCPModels.swift */; };
-		27E77E21BE9FAA50957BE47D /* ServerStatusModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF940A0086DA2F193F022E41 /* ServerStatusModels.swift */; };
-		D09FF38D2E6877A68FB6EC69 /* AnthropicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58458B39871864B571B9B688 /* AnthropicClient.swift */; };
-		F283C63550F302A076049821 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0249557BC35BA0E58FD1E1B5 /* KeychainStore.swift */; };
-		E423C5B4ACBCE0ABF65005D2 /* LLMClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C4BE5976AC1DD21D9B7B8E1 /* LLMClient.swift */; };
-		89CDA6B42944F235B08729A3 /* MCPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ECDFE9842A442D2A4DBC648 /* MCPClient.swift */; };
-		A0DEBAF36C30995FF2284E52 /* MCPManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DF0CBEDC6A1481061D22450 /* MCPManager.swift */; };
-		9EBF0D310D505F06EBE92B1E /* MCPTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64335145A7DE961E96740934 /* MCPTransport.swift */; };
-		8CAB6E97003C22348983E7EB /* MarkdownParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B1C6E36B666B368A38A213A /* MarkdownParser.swift */; };
-		D5D9A7DADB0BEFA0B4ECA99D /* OnDeviceFoundationModelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E791F717E3E25274770AFC57 /* OnDeviceFoundationModelClient.swift */; };
-		EF854DCDA5C6CFF84A1FD309 /* PersistenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */; };
-		D728475A00E25A8F9F5C2720 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7690456197B95A0609E99A71 /* AppState.swift */; };
+		D60DC529A5EDA68BC90B6EE8 /* MCPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5301C1D9BABB936CB726C9D /* MCPClient.swift */; };
+		130C37D9DCFABE9A3A7A44B0 /* MCPManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF310A6399F789250658A6A0 /* MCPManager.swift */; };
+		05386014B7841B9F0BAE021B /* MCPModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91223A076F1FE3F8565C1E33 /* MCPModels.swift */; };
+		9CFDE6C5975BA185A3A5AC9F /* MCPTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 475C99FF8EE6277F81D5C8C0 /* MCPTransport.swift */; };
+		49120759F1F65A5E750E972C /* AnthropicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1335F7729F0D0B643E1B655 /* AnthropicClient.swift */; };
+		90D9550980D343182F3DFF13 /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B6784A4AB6162DEBD716284 /* ChatModels.swift */; };
+		0BA56A36064128BF6531F36A /* EndpointModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98BB5D91D19F50076EA2091D /* EndpointModels.swift */; };
+		9B1AAE6B5BEFDA3027A5C85B /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C2E56D086E2071D5108F5B9 /* KeychainStore.swift */; };
+		C38711E68D84C30B11101D2E /* LLMClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05C3E377E0107A338A64E055 /* LLMClient.swift */; };
+		5347D62B8E82D50A006C8F35 /* LLMRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FC46F7C9284395294BF5EE9 /* LLMRouter.swift */; };
+		44A001ED4732FF6764235C89 /* OnDeviceFoundationModelClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 085548BAB3EA45DADA114CA2 /* OnDeviceFoundationModelClient.swift */; };
+		09758052A5CC84809E0C6CB9 /* ServerStatusModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = D26EDA4AFE52D0476D9C0E12 /* ServerStatusModels.swift */; };
+		1ECA290C3E1664F668F4156B /* EmeraldTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36AA5BA769446A0D965ECF6F /* EmeraldTheme.swift */; };
+		10F5F1FBA6763A3CACC63DC0 /* MarkdownParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB6061E93BE9F923291B48AE /* MarkdownParser.swift */; };
+		B57A4F1B14505468A39FCCF8 /* MarkdownRendererView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F35E769D55DFF2FB703B553 /* MarkdownRendererView.swift */; };
+		9806A87794CED5A38F0409E1 /* NativeListCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA87AA91FB8A1C74EAFC5C58 /* NativeListCardView.swift */; };
+		F92F93C972C5491ABAB8C413 /* NativeTableCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B4C88895FADAC361095AA84 /* NativeTableCardView.swift */; };
 		006978BC0D8FB38ECCC3AF56 /* BankHolidays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DFB6CD8FC5B307B2F78C479 /* BankHolidays.swift */; };
 		DBF58B03C64F82A361B9F9FA /* BillRulesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 565A15FEAD4414DB6CD30681 /* BillRulesStore.swift */; };
 		5390AC05C3406638606473A8 /* PotEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF3E9797C5539FF19CCBE8B8 /* PotEngine.swift */; };
 		F58D7E532A90982920376CA0 /* StarlingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A14BA3C195483695AB32E37A /* StarlingClient.swift */; };
 		0FD807BC037C2A03F866A85A /* StarlingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95230E91C482AA9917281ECE /* StarlingModels.swift */; };
+		5A1D5CA63299EBA3CF1A9967 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */; };
+		A6F223FE12C7E83A553E6EA4 /* BotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4324292E85EF11808755F3 /* BotModels.swift */; };
+		EF854DCDA5C6CFF84A1FD309 /* PersistenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */; };
+		D728475A00E25A8F9F5C2720 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7690456197B95A0609E99A71 /* AppState.swift */; };
 		6030CF374EB7E7AD3C7C8B08 /* StarlingGenerableTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EC1DB9E0C780EB2B2029C11 /* StarlingGenerableTools.swift */; };
 		CE627D5FEF3ECC95444314D0 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C6F8611351531BC15D4214B /* main.swift */; };
 		CB6E084B1F6F2CCC86090E9D /* EmeraldApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EF2940FBC8731734CCC7C94 /* EmeraldApp.swift */; };
-		B575F134E2DE10CE71A3DABD /* NativeListCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 450157DC674F1B71F683EA2A /* NativeListCardView.swift */; };
-		7B09F9D1E0CDBACC5F67CAD3 /* NativeTableCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 183370C7969F3EA9B8D41DA7 /* NativeTableCardView.swift */; };
 		F3587FA2CC38C34F33FC2FFF /* ChatInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8084738A0B90417EA2C958C /* ChatInspectorView.swift */; };
 		4CC05A9B14551489892AE4FC /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A050D6DFBA8D775B7782E2EA /* ChatView.swift */; };
 		3699168B7B1CA8FB47B1C7B4 /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DCADE67154795E301A50D0F /* ComposerView.swift */; };
 		90A9188C7D41AC30FFBA6831 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8EF9E3940278372393A4702 /* MainView.swift */; };
-		96CBC3ACE5D7651E4CA42541 /* MarkdownRendererView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C3846BC83468286CCA67A03 /* MarkdownRendererView.swift */; };
 		849F313E4E1ECCDF91713E76 /* MessageBubbleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 605A7EF2022E0CDBCC87A0DF /* MessageBubbleView.swift */; };
 		07CFF54EF2A7422FB4305F26 /* ServerStatusPopover.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93AB651D4F89E2FD71109E91 /* ServerStatusPopover.swift */; };
 		D48EE70353F36D770EE271E4 /* BotsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8002DDBFFD11853D0633B611 /* BotsSettingsView.swift */; };
@@ -49,20 +52,79 @@
 		6A864522085B33A5DB9BCBFE /* StarlingPotEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F4A347F948BDFC1D4F65DAC /* StarlingPotEngineTests.swift */; };
 		44B26FF4711F4C46403EE8E9 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = E29A60A876DAE39A10138064 /* AppIcon.icns */; };
 		990A649ECB8D83B861788C57 /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = B3D53C86EDC51F5BEB0CD730 /* MCP */; };
+		CB7F3BADB4642DC5E40CAEC4 /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
+		093852A348E27EF86E3930F2 /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
+		BCD7812EB8211D6622371E8A /* libEmeraldLLM.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C49A565DA794935BD19738 /* libEmeraldLLM.a */; };
+		8230796E43C409005E0CD3BA /* libEmeraldUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */; };
+		FC804A7B6259DF569583732E /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
+		32A8CFAAF73651B3243C4FDB /* libEmeraldLLM.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C49A565DA794935BD19738 /* libEmeraldLLM.a */; };
+		6EE4ACBFE2D04FCE6A483CAF /* libEmeraldUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */; };
 		58017AA467FB337C7832FE72 /* libEmeraldCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */; };
 		D1128BC02BBE3838A7AC170B /* libStarlingPotEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */; };
+		1AACC671ADAD9D413BEE7A95 /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
+		04274CDF9B2D9E8ACC96D05D /* libEmeraldLLM.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C49A565DA794935BD19738 /* libEmeraldLLM.a */; };
+		C7795AD731132DCB0AD10F5E /* libEmeraldUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */; };
 		FD9B239C6CBD1F21773374DF /* libEmeraldCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */; };
 		7700E9CE003B364A0BD67C83 /* libStarlingPotEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */; };
 		52668CFDC87A31070E67B5E0 /* StarlingMCPServer in Embed StarlingMCPServer */ = {isa = PBXBuildFile; fileRef = 4414D765633934AE30617EC0 /* StarlingMCPServer */; settings = {ATTRIBUTES = (CodeSignOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		FC053F04DCB40E8035B0CD09 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1555E69F1DBF943C7E3CDE32;
+			remoteInfo = EmeraldMCP;
+		};
+		1815E9BBFF49AF7AC6F6B205 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1555E69F1DBF943C7E3CDE32;
+			remoteInfo = EmeraldMCP;
+		};
+		1576836D97D99121571E5D6B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EA44C03C3BB7B1B3F6A9A946;
+			remoteInfo = EmeraldLLM;
+		};
+		8B11DB364CF9509DA4991156 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8B9F38AE1CD5D445CC7206EA;
+			remoteInfo = EmeraldUI;
+		};
 		C865ECB9BC01581CD3906FA1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 232643D533A586CF705ED64E;
 			remoteInfo = StarlingPotEngine;
+		};
+		D43AB53DEAA2775F0A1CEB7F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1555E69F1DBF943C7E3CDE32;
+			remoteInfo = EmeraldMCP;
+		};
+		979755E81C01530E3C7C26A2 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EA44C03C3BB7B1B3F6A9A946;
+			remoteInfo = EmeraldLLM;
+		};
+		523B85475664094CF32F7934 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8B9F38AE1CD5D445CC7206EA;
+			remoteInfo = EmeraldUI;
 		};
 		635915EBD90765114FD66124 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -77,6 +139,27 @@
 			proxyType = 1;
 			remoteGlobalIDString = DC7C7FE042F414CB4677D682;
 			remoteInfo = StarlingMCPServer;
+		};
+		842C2EC40C455B38555218B8 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1555E69F1DBF943C7E3CDE32;
+			remoteInfo = EmeraldMCP;
+		};
+		DA8B26A190B4C2844F3768E1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EA44C03C3BB7B1B3F6A9A946;
+			remoteInfo = EmeraldLLM;
+		};
+		EB66A6174AB262CEEA1BD0FA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8B9F38AE1CD5D445CC7206EA;
+			remoteInfo = EmeraldUI;
 		};
 		20CF80DC2FB5CE3055EAE34B /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -116,36 +199,39 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppSettings.swift"; path = "Sources/EmeraldCore/Models/AppSettings.swift"; sourceTree = SOURCE_ROOT; };
-		CA4324292E85EF11808755F3 /* BotModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BotModels.swift"; path = "Sources/EmeraldCore/Models/BotModels.swift"; sourceTree = SOURCE_ROOT; };
-		18E0414706F125144D0FFDD9 /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatModels.swift"; path = "Sources/EmeraldCore/Models/ChatModels.swift"; sourceTree = SOURCE_ROOT; };
-		DC4BE64553B3A9A8D4C8AE25 /* MCPModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPModels.swift"; path = "Sources/EmeraldCore/Models/MCPModels.swift"; sourceTree = SOURCE_ROOT; };
-		CF940A0086DA2F193F022E41 /* ServerStatusModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ServerStatusModels.swift"; path = "Sources/EmeraldCore/Models/ServerStatusModels.swift"; sourceTree = SOURCE_ROOT; };
-		58458B39871864B571B9B688 /* AnthropicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnthropicClient.swift"; path = "Sources/EmeraldCore/Services/AnthropicClient.swift"; sourceTree = SOURCE_ROOT; };
-		0249557BC35BA0E58FD1E1B5 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KeychainStore.swift"; path = "Sources/EmeraldCore/Services/KeychainStore.swift"; sourceTree = SOURCE_ROOT; };
-		1C4BE5976AC1DD21D9B7B8E1 /* LLMClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LLMClient.swift"; path = "Sources/EmeraldCore/Services/LLMClient.swift"; sourceTree = SOURCE_ROOT; };
-		8ECDFE9842A442D2A4DBC648 /* MCPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPClient.swift"; path = "Sources/EmeraldCore/Services/MCPClient.swift"; sourceTree = SOURCE_ROOT; };
-		5DF0CBEDC6A1481061D22450 /* MCPManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPManager.swift"; path = "Sources/EmeraldCore/Services/MCPManager.swift"; sourceTree = SOURCE_ROOT; };
-		64335145A7DE961E96740934 /* MCPTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPTransport.swift"; path = "Sources/EmeraldCore/Services/MCPTransport.swift"; sourceTree = SOURCE_ROOT; };
-		1B1C6E36B666B368A38A213A /* MarkdownParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MarkdownParser.swift"; path = "Sources/EmeraldCore/Services/MarkdownParser.swift"; sourceTree = SOURCE_ROOT; };
-		E791F717E3E25274770AFC57 /* OnDeviceFoundationModelClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OnDeviceFoundationModelClient.swift"; path = "Sources/EmeraldCore/Services/OnDeviceFoundationModelClient.swift"; sourceTree = SOURCE_ROOT; };
-		148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PersistenceStore.swift"; path = "Sources/EmeraldCore/Services/PersistenceStore.swift"; sourceTree = SOURCE_ROOT; };
-		7690456197B95A0609E99A71 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppState.swift"; path = "Sources/EmeraldCore/State/AppState.swift"; sourceTree = SOURCE_ROOT; };
+		D5301C1D9BABB936CB726C9D /* MCPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPClient.swift"; path = "Sources/EmeraldMCP/MCPClient.swift"; sourceTree = SOURCE_ROOT; };
+		AF310A6399F789250658A6A0 /* MCPManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPManager.swift"; path = "Sources/EmeraldMCP/MCPManager.swift"; sourceTree = SOURCE_ROOT; };
+		91223A076F1FE3F8565C1E33 /* MCPModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPModels.swift"; path = "Sources/EmeraldMCP/MCPModels.swift"; sourceTree = SOURCE_ROOT; };
+		475C99FF8EE6277F81D5C8C0 /* MCPTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPTransport.swift"; path = "Sources/EmeraldMCP/MCPTransport.swift"; sourceTree = SOURCE_ROOT; };
+		A1335F7729F0D0B643E1B655 /* AnthropicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnthropicClient.swift"; path = "Sources/EmeraldLLM/AnthropicClient.swift"; sourceTree = SOURCE_ROOT; };
+		0B6784A4AB6162DEBD716284 /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatModels.swift"; path = "Sources/EmeraldLLM/ChatModels.swift"; sourceTree = SOURCE_ROOT; };
+		98BB5D91D19F50076EA2091D /* EndpointModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EndpointModels.swift"; path = "Sources/EmeraldLLM/EndpointModels.swift"; sourceTree = SOURCE_ROOT; };
+		1C2E56D086E2071D5108F5B9 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KeychainStore.swift"; path = "Sources/EmeraldLLM/KeychainStore.swift"; sourceTree = SOURCE_ROOT; };
+		05C3E377E0107A338A64E055 /* LLMClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LLMClient.swift"; path = "Sources/EmeraldLLM/LLMClient.swift"; sourceTree = SOURCE_ROOT; };
+		1FC46F7C9284395294BF5EE9 /* LLMRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LLMRouter.swift"; path = "Sources/EmeraldLLM/LLMRouter.swift"; sourceTree = SOURCE_ROOT; };
+		085548BAB3EA45DADA114CA2 /* OnDeviceFoundationModelClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "OnDeviceFoundationModelClient.swift"; path = "Sources/EmeraldLLM/OnDeviceFoundationModelClient.swift"; sourceTree = SOURCE_ROOT; };
+		D26EDA4AFE52D0476D9C0E12 /* ServerStatusModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ServerStatusModels.swift"; path = "Sources/EmeraldLLM/ServerStatusModels.swift"; sourceTree = SOURCE_ROOT; };
+		36AA5BA769446A0D965ECF6F /* EmeraldTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EmeraldTheme.swift"; path = "Sources/EmeraldUI/EmeraldTheme.swift"; sourceTree = SOURCE_ROOT; };
+		AB6061E93BE9F923291B48AE /* MarkdownParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MarkdownParser.swift"; path = "Sources/EmeraldUI/MarkdownParser.swift"; sourceTree = SOURCE_ROOT; };
+		5F35E769D55DFF2FB703B553 /* MarkdownRendererView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MarkdownRendererView.swift"; path = "Sources/EmeraldUI/MarkdownRendererView.swift"; sourceTree = SOURCE_ROOT; };
+		EA87AA91FB8A1C74EAFC5C58 /* NativeListCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NativeListCardView.swift"; path = "Sources/EmeraldUI/NativeListCardView.swift"; sourceTree = SOURCE_ROOT; };
+		0B4C88895FADAC361095AA84 /* NativeTableCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NativeTableCardView.swift"; path = "Sources/EmeraldUI/NativeTableCardView.swift"; sourceTree = SOURCE_ROOT; };
 		9DFB6CD8FC5B307B2F78C479 /* BankHolidays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BankHolidays.swift"; path = "Sources/StarlingPotEngine/BankHolidays.swift"; sourceTree = SOURCE_ROOT; };
 		565A15FEAD4414DB6CD30681 /* BillRulesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BillRulesStore.swift"; path = "Sources/StarlingPotEngine/BillRulesStore.swift"; sourceTree = SOURCE_ROOT; };
 		FF3E9797C5539FF19CCBE8B8 /* PotEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PotEngine.swift"; path = "Sources/StarlingPotEngine/PotEngine.swift"; sourceTree = SOURCE_ROOT; };
 		A14BA3C195483695AB32E37A /* StarlingClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingClient.swift"; path = "Sources/StarlingPotEngine/StarlingClient.swift"; sourceTree = SOURCE_ROOT; };
 		95230E91C482AA9917281ECE /* StarlingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingModels.swift"; path = "Sources/StarlingPotEngine/StarlingModels.swift"; sourceTree = SOURCE_ROOT; };
+		F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppSettings.swift"; path = "Sources/EmeraldCore/Models/AppSettings.swift"; sourceTree = SOURCE_ROOT; };
+		CA4324292E85EF11808755F3 /* BotModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BotModels.swift"; path = "Sources/EmeraldCore/Models/BotModels.swift"; sourceTree = SOURCE_ROOT; };
+		148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PersistenceStore.swift"; path = "Sources/EmeraldCore/Services/PersistenceStore.swift"; sourceTree = SOURCE_ROOT; };
+		7690456197B95A0609E99A71 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppState.swift"; path = "Sources/EmeraldCore/State/AppState.swift"; sourceTree = SOURCE_ROOT; };
 		6EC1DB9E0C780EB2B2029C11 /* StarlingGenerableTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingGenerableTools.swift"; path = "Sources/StarlingMCPServer/StarlingGenerableTools.swift"; sourceTree = SOURCE_ROOT; };
 		3C6F8611351531BC15D4214B /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "main.swift"; path = "Sources/StarlingMCPServer/main.swift"; sourceTree = SOURCE_ROOT; };
 		2EF2940FBC8731734CCC7C94 /* EmeraldApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EmeraldApp.swift"; path = "Sources/Emerald/EmeraldApp.swift"; sourceTree = SOURCE_ROOT; };
-		450157DC674F1B71F683EA2A /* NativeListCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NativeListCardView.swift"; path = "Sources/Emerald/Views/Cards/NativeListCardView.swift"; sourceTree = SOURCE_ROOT; };
-		183370C7969F3EA9B8D41DA7 /* NativeTableCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NativeTableCardView.swift"; path = "Sources/Emerald/Views/Cards/NativeTableCardView.swift"; sourceTree = SOURCE_ROOT; };
 		B8084738A0B90417EA2C958C /* ChatInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatInspectorView.swift"; path = "Sources/Emerald/Views/ChatInspectorView.swift"; sourceTree = SOURCE_ROOT; };
 		A050D6DFBA8D775B7782E2EA /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatView.swift"; path = "Sources/Emerald/Views/ChatView.swift"; sourceTree = SOURCE_ROOT; };
 		7DCADE67154795E301A50D0F /* ComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ComposerView.swift"; path = "Sources/Emerald/Views/ComposerView.swift"; sourceTree = SOURCE_ROOT; };
 		A8EF9E3940278372393A4702 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MainView.swift"; path = "Sources/Emerald/Views/MainView.swift"; sourceTree = SOURCE_ROOT; };
-		0C3846BC83468286CCA67A03 /* MarkdownRendererView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MarkdownRendererView.swift"; path = "Sources/Emerald/Views/MarkdownRendererView.swift"; sourceTree = SOURCE_ROOT; };
 		605A7EF2022E0CDBCC87A0DF /* MessageBubbleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MessageBubbleView.swift"; path = "Sources/Emerald/Views/MessageBubbleView.swift"; sourceTree = SOURCE_ROOT; };
 		93AB651D4F89E2FD71109E91 /* ServerStatusPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ServerStatusPopover.swift"; path = "Sources/Emerald/Views/ServerStatusPopover.swift"; sourceTree = SOURCE_ROOT; };
 		8002DDBFFD11853D0633B611 /* BotsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BotsSettingsView.swift"; path = "Sources/Emerald/Views/Settings/BotsSettingsView.swift"; sourceTree = SOURCE_ROOT; };
@@ -158,15 +244,33 @@
 		8F4A347F948BDFC1D4F65DAC /* StarlingPotEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingPotEngineTests.swift"; path = "Tests/EmeraldTests/StarlingPotEngineTests.swift"; sourceTree = SOURCE_ROOT; };
 		7F0954C483FE8E477E3C2902 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Resources/Info.plist; sourceTree = SOURCE_ROOT; };
 		E29A60A876DAE39A10138064 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; name = AppIcon.icns; path = Resources/AppIcon.icns; sourceTree = SOURCE_ROOT; };
-		16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libEmeraldCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
-		83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libStarlingPotEngine.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldMCP.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		B2C49A565DA794935BD19738 /* libEmeraldLLM.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldLLM.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldUI.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libStarlingPotEngine.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		4414D765633934AE30617EC0 /* StarlingMCPServer */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = StarlingMCPServer; sourceTree = BUILT_PRODUCTS_DIR; };
-		D9B360E6F25EBA64425486D9 /* Emerald.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Emerald.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		37275C31845C24C197D02DE5 /* EmeraldTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = EmeraldTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		D9B360E6F25EBA64425486D9 /* Emerald.app */ = {isa = PBXFileReference; explicitFileType = "wrapper.application"; includeInIndex = 0; path = Emerald.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		37275C31845C24C197D02DE5 /* EmeraldTests.xctest */ = {isa = PBXFileReference; explicitFileType = "wrapper.cfbundle"; includeInIndex = 0; path = EmeraldTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
-		3B4ECC462BF7C47DFE5C8EF2 /* Frameworks (EmeraldCore) */ = {
+		178218F7BF98140F63FD9752 /* Frameworks (EmeraldMCP) */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4ABD1E3E10E6F8F8052923FC /* Frameworks (EmeraldLLM) */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CB7F3BADB4642DC5E40CAEC4 /* libEmeraldMCP.a in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		264452F152E2C39E08630906 /* Frameworks (EmeraldUI) */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -177,6 +281,16 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3B4ECC462BF7C47DFE5C8EF2 /* Frameworks (EmeraldCore) */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				093852A348E27EF86E3930F2 /* libEmeraldMCP.a in Frameworks */,
+				BCD7812EB8211D6622371E8A /* libEmeraldLLM.a in Frameworks */,
+				8230796E43C409005E0CD3BA /* libEmeraldUI.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -194,6 +308,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				58017AA467FB337C7832FE72 /* libEmeraldCore.a in Frameworks */,
+				32A8CFAAF73651B3243C4FDB /* libEmeraldLLM.a in Frameworks */,
+				FC804A7B6259DF569583732E /* libEmeraldMCP.a in Frameworks */,
+				6EE4ACBFE2D04FCE6A483CAF /* libEmeraldUI.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -202,6 +319,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				FD9B239C6CBD1F21773374DF /* libEmeraldCore.a in Frameworks */,
+				04274CDF9B2D9E8ACC96D05D /* libEmeraldLLM.a in Frameworks */,
+				1AACC671ADAD9D413BEE7A95 /* libEmeraldMCP.a in Frameworks */,
+				C7795AD731132DCB0AD10F5E /* libEmeraldUI.a in Frameworks */,
 				7700E9CE003B364A0BD67C83 /* libStarlingPotEngine.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -224,6 +344,9 @@
 			children = (
 				B540E403AFD8D793F8643F17 /* Emerald */,
 				AE33769ABF6B581AFCAB2611 /* EmeraldCore */,
+				083E17F18921E3FD358235E3 /* EmeraldLLM */,
+				663FBE8FBFF341BE19093909 /* EmeraldMCP */,
+				2225F1FF0DA3D131EBFD9C6A /* EmeraldUI */,
 				AFDD9C09EF3ACBF506B3D022 /* StarlingPotEngine */,
 				AD5ABE31F3CA5C049DAEA331 /* StarlingMCPServer */,
 			);
@@ -253,32 +376,51 @@
 				D9B360E6F25EBA64425486D9 /* Emerald.app */,
 				4414D765633934AE30617EC0 /* StarlingMCPServer */,
 				16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */,
+				B2C49A565DA794935BD19738 /* libEmeraldLLM.a */,
+				D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */,
+				FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */,
 				83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */,
 				37275C31845C24C197D02DE5 /* EmeraldTests.xctest */,
 			);
 			name = "Products";
 			sourceTree = "<group>";
 		};
-		AE33769ABF6B581AFCAB2611 /* EmeraldCore */ = {
+		663FBE8FBFF341BE19093909 /* EmeraldMCP */ = {
 			isa = PBXGroup;
 			children = (
-				F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */,
-				CA4324292E85EF11808755F3 /* BotModels.swift */,
-				18E0414706F125144D0FFDD9 /* ChatModels.swift */,
-				DC4BE64553B3A9A8D4C8AE25 /* MCPModels.swift */,
-				CF940A0086DA2F193F022E41 /* ServerStatusModels.swift */,
-				58458B39871864B571B9B688 /* AnthropicClient.swift */,
-				0249557BC35BA0E58FD1E1B5 /* KeychainStore.swift */,
-				1C4BE5976AC1DD21D9B7B8E1 /* LLMClient.swift */,
-				8ECDFE9842A442D2A4DBC648 /* MCPClient.swift */,
-				5DF0CBEDC6A1481061D22450 /* MCPManager.swift */,
-				64335145A7DE961E96740934 /* MCPTransport.swift */,
-				1B1C6E36B666B368A38A213A /* MarkdownParser.swift */,
-				E791F717E3E25274770AFC57 /* OnDeviceFoundationModelClient.swift */,
-				148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */,
-				7690456197B95A0609E99A71 /* AppState.swift */,
+				D5301C1D9BABB936CB726C9D /* MCPClient.swift */,
+				AF310A6399F789250658A6A0 /* MCPManager.swift */,
+				91223A076F1FE3F8565C1E33 /* MCPModels.swift */,
+				475C99FF8EE6277F81D5C8C0 /* MCPTransport.swift */,
 			);
-			name = "EmeraldCore";
+			name = "EmeraldMCP";
+			sourceTree = "<group>";
+		};
+		083E17F18921E3FD358235E3 /* EmeraldLLM */ = {
+			isa = PBXGroup;
+			children = (
+				A1335F7729F0D0B643E1B655 /* AnthropicClient.swift */,
+				0B6784A4AB6162DEBD716284 /* ChatModels.swift */,
+				98BB5D91D19F50076EA2091D /* EndpointModels.swift */,
+				1C2E56D086E2071D5108F5B9 /* KeychainStore.swift */,
+				05C3E377E0107A338A64E055 /* LLMClient.swift */,
+				1FC46F7C9284395294BF5EE9 /* LLMRouter.swift */,
+				085548BAB3EA45DADA114CA2 /* OnDeviceFoundationModelClient.swift */,
+				D26EDA4AFE52D0476D9C0E12 /* ServerStatusModels.swift */,
+			);
+			name = "EmeraldLLM";
+			sourceTree = "<group>";
+		};
+		2225F1FF0DA3D131EBFD9C6A /* EmeraldUI */ = {
+			isa = PBXGroup;
+			children = (
+				36AA5BA769446A0D965ECF6F /* EmeraldTheme.swift */,
+				AB6061E93BE9F923291B48AE /* MarkdownParser.swift */,
+				5F35E769D55DFF2FB703B553 /* MarkdownRendererView.swift */,
+				EA87AA91FB8A1C74EAFC5C58 /* NativeListCardView.swift */,
+				0B4C88895FADAC361095AA84 /* NativeTableCardView.swift */,
+			);
+			name = "EmeraldUI";
 			sourceTree = "<group>";
 		};
 		AFDD9C09EF3ACBF506B3D022 /* StarlingPotEngine */ = {
@@ -291,6 +433,17 @@
 				95230E91C482AA9917281ECE /* StarlingModels.swift */,
 			);
 			name = "StarlingPotEngine";
+			sourceTree = "<group>";
+		};
+		AE33769ABF6B581AFCAB2611 /* EmeraldCore */ = {
+			isa = PBXGroup;
+			children = (
+				F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */,
+				CA4324292E85EF11808755F3 /* BotModels.swift */,
+				148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */,
+				7690456197B95A0609E99A71 /* AppState.swift */,
+			);
+			name = "EmeraldCore";
 			sourceTree = "<group>";
 		};
 		AD5ABE31F3CA5C049DAEA331 /* StarlingMCPServer */ = {
@@ -306,13 +459,10 @@
 			isa = PBXGroup;
 			children = (
 				2EF2940FBC8731734CCC7C94 /* EmeraldApp.swift */,
-				450157DC674F1B71F683EA2A /* NativeListCardView.swift */,
-				183370C7969F3EA9B8D41DA7 /* NativeTableCardView.swift */,
 				B8084738A0B90417EA2C958C /* ChatInspectorView.swift */,
 				A050D6DFBA8D775B7782E2EA /* ChatView.swift */,
 				7DCADE67154795E301A50D0F /* ComposerView.swift */,
 				A8EF9E3940278372393A4702 /* MainView.swift */,
-				0C3846BC83468286CCA67A03 /* MarkdownRendererView.swift */,
 				605A7EF2022E0CDBCC87A0DF /* MessageBubbleView.swift */,
 				93AB651D4F89E2FD71109E91 /* ServerStatusPopover.swift */,
 				8002DDBFFD11853D0633B611 /* BotsSettingsView.swift */,
@@ -337,20 +487,53 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		E1C831C70881090E4B9A1596 /* EmeraldCore */ = {
+		1555E69F1DBF943C7E3CDE32 /* EmeraldMCP */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = B5724EFBB7D911429FC9FA2D /* Build configuration list for PBXNativeTarget "EmeraldCore" */;
+			buildConfigurationList = A5ACFA7E8BBBE5E7AE88D1CE /* Build configuration list for PBXNativeTarget "EmeraldMCP" */;
 			buildPhases = (
-				77453AE26CA343E72C10C662 /* Sources */,
-				3B4ECC462BF7C47DFE5C8EF2 /* Frameworks */,
+				7D2362AA45A3F5501168AB73 /* Sources */,
+				178218F7BF98140F63FD9752 /* Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 			);
-			name = EmeraldCore;
-			productName = EmeraldCore;
-			productReference = 16480ABD7439D495C8A58AF1 /* EmeraldCore */;
+			name = EmeraldMCP;
+			productName = EmeraldMCP;
+			productReference = D3CA6138A6F1F076F36E1CA8 /* EmeraldMCP */;
+			productType = "com.apple.product-type.library.static";
+		};
+		EA44C03C3BB7B1B3F6A9A946 /* EmeraldLLM */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DA2A184129C58C1FAC5A79EF /* Build configuration list for PBXNativeTarget "EmeraldLLM" */;
+			buildPhases = (
+				6A5D1A81B75BE44CC39728E6 /* Sources */,
+				4ABD1E3E10E6F8F8052923FC /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				15D16E668D50EB3283B7186B /* EmeraldMCP */,
+			);
+			name = EmeraldLLM;
+			productName = EmeraldLLM;
+			productReference = B2C49A565DA794935BD19738 /* EmeraldLLM */;
+			productType = "com.apple.product-type.library.static";
+		};
+		8B9F38AE1CD5D445CC7206EA /* EmeraldUI */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 187E07CF3FC95AFF32F75373 /* Build configuration list for PBXNativeTarget "EmeraldUI" */;
+			buildPhases = (
+				A5A2ECA696B74066D342ECE8 /* Sources */,
+				264452F152E2C39E08630906 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = EmeraldUI;
+			productName = EmeraldUI;
+			productReference = FAD01B0E08500E0183199EE2 /* EmeraldUI */;
 			productType = "com.apple.product-type.library.static";
 		};
 		232643D533A586CF705ED64E /* StarlingPotEngine */ = {
@@ -367,6 +550,25 @@
 			name = StarlingPotEngine;
 			productName = StarlingPotEngine;
 			productReference = 83C00113E40580ACF98DA612 /* StarlingPotEngine */;
+			productType = "com.apple.product-type.library.static";
+		};
+		E1C831C70881090E4B9A1596 /* EmeraldCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B5724EFBB7D911429FC9FA2D /* Build configuration list for PBXNativeTarget "EmeraldCore" */;
+			buildPhases = (
+				77453AE26CA343E72C10C662 /* Sources */,
+				3B4ECC462BF7C47DFE5C8EF2 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				45440DEB442B24D40094C1F5 /* EmeraldMCP */,
+				AD33FA5AA2669482C0B0BE96 /* EmeraldLLM */,
+				11458EEA86A76D8954889AFA /* EmeraldUI */,
+			);
+			name = EmeraldCore;
+			productName = EmeraldCore;
+			productReference = 16480ABD7439D495C8A58AF1 /* EmeraldCore */;
 			productType = "com.apple.product-type.library.static";
 		};
 		DC7C7FE042F414CB4677D682 /* StarlingMCPServer */ = {
@@ -401,6 +603,9 @@
 			buildRules = (
 			);
 			dependencies = (
+				676537C2423C5F06E45848FF /* EmeraldMCP */,
+				5DBF7A25892D55F56E3DEFFE /* EmeraldLLM */,
+				EBE6FAB291750DA729EB874F /* EmeraldUI */,
 				40AA77FAB51FC6BE44EA2605 /* EmeraldCore */,
 				56553F569DF25957F468CE9A /* StarlingMCPServer */,
 			);
@@ -419,6 +624,9 @@
 			buildRules = (
 			);
 			dependencies = (
+				84E7C7701446B26013286C96 /* EmeraldMCP */,
+				E4335279EF0E0B17F3A3523B /* EmeraldLLM */,
+				3180B6894B70E55039BC72A3 /* EmeraldUI */,
 				4B083D2F74BA99789D4B75E8 /* EmeraldCore */,
 				70B4B07DD42BB95040CD6806 /* StarlingPotEngine */,
 				D09E9D9671992114D263D7CE /* StarlingMCPServer */,
@@ -457,6 +665,9 @@
 				A6CCBF8D748520D14C2DEFB9 /* Emerald */,
 				DC7C7FE042F414CB4677D682 /* StarlingMCPServer */,
 				E1C831C70881090E4B9A1596 /* EmeraldCore */,
+				EA44C03C3BB7B1B3F6A9A946 /* EmeraldLLM */,
+				1555E69F1DBF943C7E3CDE32 /* EmeraldMCP */,
+				8B9F38AE1CD5D445CC7206EA /* EmeraldUI */,
 				232643D533A586CF705ED64E /* StarlingPotEngine */,
 				028C3E31D0176C41A0AF117C /* EmeraldTests */,
 			);
@@ -475,25 +686,41 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		77453AE26CA343E72C10C662 /* Sources (EmeraldCore) */ = {
+		7D2362AA45A3F5501168AB73 /* Sources (EmeraldMCP) */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				5A1D5CA63299EBA3CF1A9967 /* AppSettings.swift in Sources */,
-				A6F223FE12C7E83A553E6EA4 /* BotModels.swift in Sources */,
-				13A37E043B9CBFDE29497095 /* ChatModels.swift in Sources */,
-				40AD03706DBF26820B20150B /* MCPModels.swift in Sources */,
-				27E77E21BE9FAA50957BE47D /* ServerStatusModels.swift in Sources */,
-				D09FF38D2E6877A68FB6EC69 /* AnthropicClient.swift in Sources */,
-				F283C63550F302A076049821 /* KeychainStore.swift in Sources */,
-				E423C5B4ACBCE0ABF65005D2 /* LLMClient.swift in Sources */,
-				89CDA6B42944F235B08729A3 /* MCPClient.swift in Sources */,
-				A0DEBAF36C30995FF2284E52 /* MCPManager.swift in Sources */,
-				9EBF0D310D505F06EBE92B1E /* MCPTransport.swift in Sources */,
-				8CAB6E97003C22348983E7EB /* MarkdownParser.swift in Sources */,
-				D5D9A7DADB0BEFA0B4ECA99D /* OnDeviceFoundationModelClient.swift in Sources */,
-				EF854DCDA5C6CFF84A1FD309 /* PersistenceStore.swift in Sources */,
-				D728475A00E25A8F9F5C2720 /* AppState.swift in Sources */,
+				D60DC529A5EDA68BC90B6EE8 /* MCPClient.swift in Sources */,
+				130C37D9DCFABE9A3A7A44B0 /* MCPManager.swift in Sources */,
+				05386014B7841B9F0BAE021B /* MCPModels.swift in Sources */,
+				9CFDE6C5975BA185A3A5AC9F /* MCPTransport.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A5D1A81B75BE44CC39728E6 /* Sources (EmeraldLLM) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				49120759F1F65A5E750E972C /* AnthropicClient.swift in Sources */,
+				90D9550980D343182F3DFF13 /* ChatModels.swift in Sources */,
+				0BA56A36064128BF6531F36A /* EndpointModels.swift in Sources */,
+				9B1AAE6B5BEFDA3027A5C85B /* KeychainStore.swift in Sources */,
+				C38711E68D84C30B11101D2E /* LLMClient.swift in Sources */,
+				5347D62B8E82D50A006C8F35 /* LLMRouter.swift in Sources */,
+				44A001ED4732FF6764235C89 /* OnDeviceFoundationModelClient.swift in Sources */,
+				09758052A5CC84809E0C6CB9 /* ServerStatusModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5A2ECA696B74066D342ECE8 /* Sources (EmeraldUI) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1ECA290C3E1664F668F4156B /* EmeraldTheme.swift in Sources */,
+				10F5F1FBA6763A3CACC63DC0 /* MarkdownParser.swift in Sources */,
+				B57A4F1B14505468A39FCCF8 /* MarkdownRendererView.swift in Sources */,
+				9806A87794CED5A38F0409E1 /* NativeListCardView.swift in Sources */,
+				F92F93C972C5491ABAB8C413 /* NativeTableCardView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -506,6 +733,17 @@
 				5390AC05C3406638606473A8 /* PotEngine.swift in Sources */,
 				F58D7E532A90982920376CA0 /* StarlingClient.swift in Sources */,
 				0FD807BC037C2A03F866A85A /* StarlingModels.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		77453AE26CA343E72C10C662 /* Sources (EmeraldCore) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5A1D5CA63299EBA3CF1A9967 /* AppSettings.swift in Sources */,
+				A6F223FE12C7E83A553E6EA4 /* BotModels.swift in Sources */,
+				EF854DCDA5C6CFF84A1FD309 /* PersistenceStore.swift in Sources */,
+				D728475A00E25A8F9F5C2720 /* AppState.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -523,13 +761,10 @@
 			buildActionMask = 2147483647;
 			files = (
 				CB6E084B1F6F2CCC86090E9D /* EmeraldApp.swift in Sources */,
-				B575F134E2DE10CE71A3DABD /* NativeListCardView.swift in Sources */,
-				7B09F9D1E0CDBACC5F67CAD3 /* NativeTableCardView.swift in Sources */,
 				F3587FA2CC38C34F33FC2FFF /* ChatInspectorView.swift in Sources */,
 				4CC05A9B14551489892AE4FC /* ChatView.swift in Sources */,
 				3699168B7B1CA8FB47B1C7B4 /* ComposerView.swift in Sources */,
 				90A9188C7D41AC30FFBA6831 /* MainView.swift in Sources */,
-				96CBC3ACE5D7651E4CA42541 /* MarkdownRendererView.swift in Sources */,
 				849F313E4E1ECCDF91713E76 /* MessageBubbleView.swift in Sources */,
 				07CFF54EF2A7422FB4305F26 /* ServerStatusPopover.swift in Sources */,
 				D48EE70353F36D770EE271E4 /* BotsSettingsView.swift in Sources */,
@@ -553,10 +788,45 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		15D16E668D50EB3283B7186B /* PBXTargetDependency (EmeraldMCP) */ = {
+			isa = PBXTargetDependency;
+			target = 1555E69F1DBF943C7E3CDE32 /* EmeraldMCP */;
+			targetProxy = FC053F04DCB40E8035B0CD09 /* PBXContainerItemProxy */;
+		};
+		45440DEB442B24D40094C1F5 /* PBXTargetDependency (EmeraldMCP) */ = {
+			isa = PBXTargetDependency;
+			target = 1555E69F1DBF943C7E3CDE32 /* EmeraldMCP */;
+			targetProxy = 1815E9BBFF49AF7AC6F6B205 /* PBXContainerItemProxy */;
+		};
+		AD33FA5AA2669482C0B0BE96 /* PBXTargetDependency (EmeraldLLM) */ = {
+			isa = PBXTargetDependency;
+			target = EA44C03C3BB7B1B3F6A9A946 /* EmeraldLLM */;
+			targetProxy = 1576836D97D99121571E5D6B /* PBXContainerItemProxy */;
+		};
+		11458EEA86A76D8954889AFA /* PBXTargetDependency (EmeraldUI) */ = {
+			isa = PBXTargetDependency;
+			target = 8B9F38AE1CD5D445CC7206EA /* EmeraldUI */;
+			targetProxy = 8B11DB364CF9509DA4991156 /* PBXContainerItemProxy */;
+		};
 		3CD629A44A63C51302510333 /* PBXTargetDependency (StarlingPotEngine) */ = {
 			isa = PBXTargetDependency;
 			target = 232643D533A586CF705ED64E /* StarlingPotEngine */;
 			targetProxy = C865ECB9BC01581CD3906FA1 /* PBXContainerItemProxy */;
+		};
+		676537C2423C5F06E45848FF /* PBXTargetDependency (EmeraldMCP) */ = {
+			isa = PBXTargetDependency;
+			target = 1555E69F1DBF943C7E3CDE32 /* EmeraldMCP */;
+			targetProxy = D43AB53DEAA2775F0A1CEB7F /* PBXContainerItemProxy */;
+		};
+		5DBF7A25892D55F56E3DEFFE /* PBXTargetDependency (EmeraldLLM) */ = {
+			isa = PBXTargetDependency;
+			target = EA44C03C3BB7B1B3F6A9A946 /* EmeraldLLM */;
+			targetProxy = 979755E81C01530E3C7C26A2 /* PBXContainerItemProxy */;
+		};
+		EBE6FAB291750DA729EB874F /* PBXTargetDependency (EmeraldUI) */ = {
+			isa = PBXTargetDependency;
+			target = 8B9F38AE1CD5D445CC7206EA /* EmeraldUI */;
+			targetProxy = 523B85475664094CF32F7934 /* PBXContainerItemProxy */;
 		};
 		40AA77FAB51FC6BE44EA2605 /* PBXTargetDependency (EmeraldCore) */ = {
 			isa = PBXTargetDependency;
@@ -567,6 +837,21 @@
 			isa = PBXTargetDependency;
 			target = DC7C7FE042F414CB4677D682 /* StarlingMCPServer */;
 			targetProxy = 711ED9FC1E0423EF643695E6 /* PBXContainerItemProxy */;
+		};
+		84E7C7701446B26013286C96 /* PBXTargetDependency (EmeraldMCP) */ = {
+			isa = PBXTargetDependency;
+			target = 1555E69F1DBF943C7E3CDE32 /* EmeraldMCP */;
+			targetProxy = 842C2EC40C455B38555218B8 /* PBXContainerItemProxy */;
+		};
+		E4335279EF0E0B17F3A3523B /* PBXTargetDependency (EmeraldLLM) */ = {
+			isa = PBXTargetDependency;
+			target = EA44C03C3BB7B1B3F6A9A946 /* EmeraldLLM */;
+			targetProxy = DA8B26A190B4C2844F3768E1 /* PBXContainerItemProxy */;
+		};
+		3180B6894B70E55039BC72A3 /* PBXTargetDependency (EmeraldUI) */ = {
+			isa = PBXTargetDependency;
+			target = 8B9F38AE1CD5D445CC7206EA /* EmeraldUI */;
+			targetProxy = EB66A6174AB262CEEA1BD0FA /* PBXContainerItemProxy */;
 		};
 		4B083D2F74BA99789D4B75E8 /* PBXTargetDependency (EmeraldCore) */ = {
 			isa = PBXTargetDependency;
@@ -628,7 +913,7 @@
 			};
 			name = Release;
 		};
-		2ABBF4D7FDF8DB86CEBCEBAB /* Debug */ = {
+		62DFF19831AAF421A95F0529 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -636,7 +921,39 @@
 			};
 			name = Debug;
 		};
-		3FDA426C6705322CE59AB6B6 /* Release */ = {
+		89A5D29A08F7730119DF12E3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Release;
+		};
+		7D88B4682A92A3B8E555C906 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Debug;
+		};
+		8FC355562101487A00C808A0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Release;
+		};
+		3ACFBA0CFD0E6D6908967896 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Debug;
+		};
+		F4F2B2241F3A701C24C39F52 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -653,6 +970,22 @@
 			name = Debug;
 		};
 		1656D4BA047846D5719888BB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Release;
+		};
+		2ABBF4D7FDF8DB86CEBCEBAB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Debug;
+		};
+		3FDA426C6705322CE59AB6B6 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -744,11 +1077,29 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		B5724EFBB7D911429FC9FA2D /* Build configuration list for PBXNativeTarget "EmeraldCore" */ = {
+		A5ACFA7E8BBBE5E7AE88D1CE /* Build configuration list for PBXNativeTarget "EmeraldMCP" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				2ABBF4D7FDF8DB86CEBCEBAB /* Debug */,
-				3FDA426C6705322CE59AB6B6 /* Release */,
+				62DFF19831AAF421A95F0529 /* Debug */,
+				89A5D29A08F7730119DF12E3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		DA2A184129C58C1FAC5A79EF /* Build configuration list for PBXNativeTarget "EmeraldLLM" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7D88B4682A92A3B8E555C906 /* Debug */,
+				8FC355562101487A00C808A0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		187E07CF3FC95AFF32F75373 /* Build configuration list for PBXNativeTarget "EmeraldUI" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3ACFBA0CFD0E6D6908967896 /* Debug */,
+				F4F2B2241F3A701C24C39F52 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -758,6 +1109,15 @@
 			buildConfigurations = (
 				3C3CC3A22152906656DE135B /* Debug */,
 				1656D4BA047846D5719888BB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B5724EFBB7D911429FC9FA2D /* Build configuration list for PBXNativeTarget "EmeraldCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2ABBF4D7FDF8DB86CEBCEBAB /* Debug */,
+				3FDA426C6705322CE59AB6B6 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

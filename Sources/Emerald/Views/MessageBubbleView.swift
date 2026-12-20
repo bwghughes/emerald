@@ -1,10 +1,7 @@
 import SwiftUI
 import AppKit
 import EmeraldCore
-
-extension Color {
-    static let emeraldAccent = Color(red: 0.06, green: 0.72, blue: 0.51)
-}
+import EmeraldUI
 
 struct MessageBubbleView: View {
     @Environment(AppState.self) private var appState
@@ -251,79 +248,6 @@ struct MessageBubbleView: View {
     }
 }
 
-// MARK: - Collapsible Thinking Block
-
-struct ThinkingDisclosureView: View {
-    let reasoning: String
-    let isStreaming: Bool
-    let expandedByDefault: Bool
-
-    @State private var isExpanded: Bool = false
-    @State private var didInitialize = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.18)) {
-                    isExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "brain")
-                        .font(.caption)
-                        .foregroundStyle(Color.emeraldAccent)
-                    Text(isStreaming ? "Thinking..." : "Thinking")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    if isStreaming {
-                        ProgressView()
-                            .controlSize(.mini)
-                    } else {
-                        Text("(\(reasoning.count) chars)")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
-                    Spacer()
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if isExpanded {
-                Divider()
-                    .opacity(0.5)
-                ScrollView {
-                    Text(reasoning)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .lineSpacing(2)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(10)
-                }
-                .frame(maxHeight: 260)
-            }
-        }
-        .background(Color.primary.opacity(0.035))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        )
-        .onAppear {
-            if !didInitialize {
-                isExpanded = expandedByDefault
-                didInitialize = true
-            }
-        }
-    }
-}
-
 // MARK: - MCP Tool Call Card (with Inline Approval)
 
 struct ToolCallCardView: View {
@@ -401,32 +325,11 @@ struct ToolCallCardView: View {
 
             // Native Banking Summary Banner when a Starling tool returns a structured report
             if let preview = bankingPreview, !isAwaitingUserDecision {
-                let isShortfall = preview.headline.lowercased().contains("short")
-                    || preview.adviceLine.lowercased().contains("top up")
-                let accent: Color = isShortfall ? .orange : Color.emeraldAccent
-
                 Divider().opacity(0.5)
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: isShortfall ? "exclamationmark.triangle.fill" : "sterlingsign.circle.fill")
-                        .font(.callout)
-                        .foregroundStyle(accent)
-                        .padding(.top, 1)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(preview.headline)
-                            .font(.callout.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(.primary)
-                        if !preview.adviceLine.isEmpty {
-                            Text(preview.adviceLine)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer()
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .background(accent.opacity(0.06))
+                EmeraldBankingSummaryBanner(
+                    headline: preview.headline,
+                    adviceLine: preview.adviceLine
+                )
             }
 
             // Approval Bar when waiting on user

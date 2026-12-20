@@ -1,18 +1,71 @@
 import Foundation
 import Observation
 
+public protocol MCPServerConfigStore: Sendable {
+    var mcpServersURL: URL { get }
+    func loadMCPServers() -> [MCPServerConfig]
+    func loadMCPServersRawJSON() -> String
+    func saveMCPServers(_ configs: [MCPServerConfig]) throws
+    func saveMCPServersRawJSON(_ json: String) throws -> [MCPServerConfig]
+}
+
+public final class FileMCPServerConfigStore: MCPServerConfigStore, Sendable {
+    public let mcpServersURL: URL
+
+    public init(fileURL: URL) {
+        self.mcpServersURL = fileURL
+        try? FileManager.default.createDirectory(
+            at: fileURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+    }
+
+    public func loadMCPServers() -> [MCPServerConfig] {
+        guard let data = try? Data(contentsOf: mcpServersURL),
+              let decoded = try? MCPServersFile.decodeConfigs(from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    public func loadMCPServersRawJSON() -> String {
+        if let data = try? Data(contentsOf: mcpServersURL),
+           let str = String(data: data, encoding: .utf8) {
+            return str
+        }
+        let empty = (try? MCPServersFile.encodeConfigs([]))
+            .flatMap { String(data: $0, encoding: .utf8) }
+        return empty ?? "{\n  \"mcpServers\" : {\n  }\n}"
+    }
+
+    public func saveMCPServers(_ configs: [MCPServerConfig]) throws {
+        let data = try MCPServersFile.encodeConfigs(configs)
+        try data.write(to: mcpServersURL, options: .atomic)
+    }
+
+    public func saveMCPServersRawJSON(_ json: String) throws -> [MCPServerConfig] {
+        guard let data = json.data(using: .utf8) else {
+            throw NSError(domain: "EmeraldMCP.Store", code: 1, userInfo: [NSLocalizedDescriptionKey: "Invalid UTF-8 JSON"])
+        }
+        let configs = try MCPServersFile.decodeConfigs(from: data)
+        let normalizedData = try MCPServersFile.encodeConfigs(configs)
+        try normalizedData.write(to: mcpServersURL, options: .atomic)
+        return configs
+    }
+}
+
 @MainActor
 @Observable
 public final class MCPManager {
     public private(set) var servers: [MCPServerRuntimeState] = []
     public var lastJSONError: String?
 
-    private let store: PersistenceStore
+    private let store: any MCPServerConfigStore
     private var clients: [String: MCPClient] = [:]
     /// Managed bot MCP servers (such as Starling Banking) live in memory only so Keychain secrets never touch mcp_servers.json.
     public private(set) var managedServerNames: Set<String> = []
 
-    public init(store: PersistenceStore) {
+    public init(store: any MCPServerConfigStore) {
         self.store = store
         let configs = store.loadMCPServers()
         self.servers = configs.map { MCPServerRuntimeState(config: $0) }

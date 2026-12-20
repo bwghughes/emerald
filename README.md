@@ -25,6 +25,15 @@ Native macOS SwiftUI chat app with full **Model Context Protocol (MCP)** integra
   - Streaming Markdown with syntax-highlighted copyable code blocks and tables.
   - Local file attachments (drag-and-drop or file picker), editable system prompt presets, per-chat parameter/MCP inspector (`⌥⌘I`), message edit-and-rerun, and regenerate.
 
+## Reusable Swift Package Libraries (macOS 15+ & iOS 18+)
+
+Add `https://github.com/bwghughes/emerald.git` as a Swift Package dependency and import only the library products you need:
+
+- **`EmeraldMCP`**: Cross-platform MCP client (`StreamableHTTPMCPTransport` on macOS/iOS, `StdioMCPTransport` on macOS), Claude-compatible `mcpServers` JSON codec, `MCPClient`, and `MCPManager`.
+- **`EmeraldLLM`**: Multi-provider streaming LLM layer (`LLMClient` for OpenAI/minillm/Gemini/OpenRouter, native `AnthropicClient`, `OnDeviceFoundationModelClient` with `FoundationModels.Tool` bridging, `LLMRouter` with QoS failover policy, and `KeychainStore`).
+- **`EmeraldUI`**: Cross-platform SwiftUI card widgets (`MarkdownRendererView`, `NativeTableCardView` with KPI Metric Cards & CSV export, `NativeBulletListCardView`, `NativeOrderedListCardView`, `NativeChecklistCardView`, `NativeCalloutCardView`, `CodeBlockView`, `ThinkingDisclosureView`, and `EmeraldBankingSummaryBanner`).
+- **`StarlingPotEngine`**: Standalone read-only Starling Bank API v2 client, England & Wales bank holiday calendar, penny-exact Pot Watch forecasting engine, and `BillRulesStore`.
+
 ## Build & Run
 
 ```bash

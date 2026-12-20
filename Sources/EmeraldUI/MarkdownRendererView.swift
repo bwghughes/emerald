@@ -1,11 +1,13 @@
 import SwiftUI
-import AppKit
-import EmeraldCore
 
-struct MarkdownRendererView: View {
-    let text: String
+public struct MarkdownRendererView: View {
+    public let text: String
 
-    var body: some View {
+    public init(text: String) {
+        self.text = text
+    }
+
+    public var body: some View {
         let blocks = MarkdownBlockParser.parse(text)
         VStack(alignment: .leading, spacing: 12) {
             ForEach(blocks) { block in
@@ -77,12 +79,17 @@ struct MarkdownRendererView: View {
 
 // MARK: - Syntax Highlighted Code Block Card
 
-struct CodeBlockView: View {
-    let language: String
-    let code: String
+public struct CodeBlockView: View {
+    public let language: String
+    public let code: String
     @State private var copied = false
 
-    var body: some View {
+    public init(language: String, code: String) {
+        self.language = language
+        self.code = code
+    }
+
+    public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 HStack(spacing: 6) {
@@ -95,8 +102,7 @@ struct CodeBlockView: View {
                 }
                 Spacer()
                 Button {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(code, forType: .string)
+                    EmeraldClipboard.copy(code)
                     copied = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
                         copied = false
@@ -122,7 +128,7 @@ struct CodeBlockView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .background(Color(nsColor: .textBackgroundColor).opacity(0.75))
+        .background(Color.emeraldCodeBackground.opacity(0.75))
         .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 11, style: .continuous)
@@ -132,7 +138,7 @@ struct CodeBlockView: View {
     }
 }
 
-enum CodeSyntaxHighlighter {
+public enum CodeSyntaxHighlighter {
     private static let commonKeywords: Set<String> = [
         "func", "let", "var", "struct", "class", "enum", "actor", "protocol", "extension",
         "import", "return", "if", "else", "guard", "switch", "case", "default", "for",
@@ -144,7 +150,7 @@ enum CodeSyntaxHighlighter {
         "WHERE", "INSERT", "UPDATE", "DELETE", "JOIN", "CREATE", "TABLE"
     ]
 
-    static func highlight(code: String, language: String) -> AttributedString {
+    public static func highlight(code: String, language: String) -> AttributedString {
         var result = AttributedString(code)
         let nsCode = code as NSString
         let fullRange = NSRange(location: 0, length: nsCode.length)

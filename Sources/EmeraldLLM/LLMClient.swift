@@ -1,4 +1,5 @@
 import Foundation
+import EmeraldMCP
 
 // MARK: - LLM Streaming Events & Errors
 

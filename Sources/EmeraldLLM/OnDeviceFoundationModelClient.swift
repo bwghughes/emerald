@@ -1,4 +1,5 @@
 import Foundation
+import EmeraldMCP
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
@@ -35,7 +36,7 @@ public enum OnDeviceFoundationModelClient {
 
     public static func checkAvailability() -> ServerTelemetryState {
         #if canImport(FoundationModels)
-        if #available(macOS 26.0, *) {
+        if #available(macOS 26.0, iOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
             case .available:
                 return .onDeviceOnline(modelName: modelDisplayName)
@@ -59,7 +60,7 @@ public enum OnDeviceFoundationModelClient {
         AsyncThrowingStream { continuation in
             let task = Task {
                 #if canImport(FoundationModels)
-                if #available(macOS 26.0, *) {
+                if #available(macOS 26.0, iOS 26.0, *) {
                     do {
                         let model = SystemLanguageModel.default
                         if case .unavailable(let reason) = model.availability {
@@ -168,7 +169,7 @@ public enum OnDeviceFoundationModelClient {
     }
 
     #if canImport(FoundationModels)
-    @available(macOS 26.0, *)
+    @available(macOS 26.0, iOS 26.0, *)
     private static func describeUnavailable(_ reason: SystemLanguageModel.Availability.UnavailableReason) -> String {
         switch reason {
         case .deviceNotEligible:
@@ -187,30 +188,30 @@ public enum OnDeviceFoundationModelClient {
 // MARK: - Dynamic MCP Tool Bridge for Apple FoundationModels
 
 #if canImport(FoundationModels)
-@available(macOS 26.0, *)
-struct DynamicMCPFoundationTool: FoundationModels.Tool, Sendable {
-    typealias Arguments = GeneratedContent
-    typealias Output = String
+@available(macOS 26.0, iOS 26.0, *)
+public struct DynamicMCPFoundationTool: FoundationModels.Tool, Sendable {
+    public typealias Arguments = GeneratedContent
+    public typealias Output = String
 
-    let mcpTool: MCPTool
-    let parameters: GenerationSchema
-    let invoker: OnDeviceMCPToolInvoker
+    public let mcpTool: MCPTool
+    public let parameters: GenerationSchema
+    public let invoker: OnDeviceMCPToolInvoker
 
-    var name: String { mcpTool.qualifiedName }
-    var description: String {
+    public var name: String { mcpTool.qualifiedName }
+    public var description: String {
         let raw = mcpTool.description.trimmingCharacters(in: .whitespacesAndNewlines)
         if raw.isEmpty { return "MCP tool \(mcpTool.name) on \(mcpTool.serverName)" }
         return raw.count > 260 ? String(raw.prefix(260)) : raw
     }
 
-    init(mcpTool: MCPTool, invoker: @escaping OnDeviceMCPToolInvoker) throws {
+    public init(mcpTool: MCPTool, invoker: @escaping OnDeviceMCPToolInvoker) throws {
         self.mcpTool = mcpTool
         self.invoker = invoker
         let root = Self.convertObjectSchema(name: mcpTool.qualifiedName, json: mcpTool.inputSchema)
         self.parameters = try GenerationSchema(root: root, dependencies: [])
     }
 
-    func call(arguments: GeneratedContent) async throws -> String {
+    public func call(arguments: GeneratedContent) async throws -> String {
         let argsJSON = arguments.jsonString
         let rawResult = await invoker(mcpTool, argsJSON)
         return Self.compactToolResultForOnDeviceContext(rawResult)

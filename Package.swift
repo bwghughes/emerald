@@ -4,11 +4,17 @@ import PackageDescription
 let package = Package(
     name: "Emerald",
     platforms: [
-        .macOS(.v15)
+        .macOS(.v15),
+        .iOS(.v18)
     ],
     products: [
-        .library(name: "EmeraldCore", targets: ["EmeraldCore"]),
+        // Reusable cross-platform libraries (macOS 15+ & iOS 18+)
+        .library(name: "EmeraldMCP", targets: ["EmeraldMCP"]),
+        .library(name: "EmeraldLLM", targets: ["EmeraldLLM"]),
+        .library(name: "EmeraldUI", targets: ["EmeraldUI"]),
         .library(name: "StarlingPotEngine", targets: ["StarlingPotEngine"]),
+        // App orchestration layer & executables
+        .library(name: "EmeraldCore", targets: ["EmeraldCore"]),
         .executable(name: "Emerald", targets: ["Emerald"]),
         .executable(name: "StarlingMCPServer", targets: ["StarlingMCPServer"])
     ],
@@ -17,8 +23,23 @@ let package = Package(
     ],
     targets: [
         .target(
-            name: "EmeraldCore",
-            path: "Sources/EmeraldCore",
+            name: "EmeraldMCP",
+            path: "Sources/EmeraldMCP",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "EmeraldLLM",
+            dependencies: ["EmeraldMCP"],
+            path: "Sources/EmeraldLLM",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "EmeraldUI",
+            path: "Sources/EmeraldUI",
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -26,6 +47,18 @@ let package = Package(
         .target(
             name: "StarlingPotEngine",
             path: "Sources/StarlingPotEngine",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "EmeraldCore",
+            dependencies: [
+                "EmeraldMCP",
+                "EmeraldLLM",
+                "EmeraldUI"
+            ],
+            path: "Sources/EmeraldCore",
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -43,7 +76,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "Emerald",
-            dependencies: ["EmeraldCore"],
+            dependencies: [
+                "EmeraldCore",
+                "EmeraldUI"
+            ],
             path: "Sources/Emerald",
             swiftSettings: [
                 .swiftLanguageMode(.v6)
@@ -55,6 +91,9 @@ let package = Package(
         .testTarget(
             name: "EmeraldTests",
             dependencies: [
+                "EmeraldMCP",
+                "EmeraldLLM",
+                "EmeraldUI",
                 "EmeraldCore",
                 "StarlingPotEngine"
             ],

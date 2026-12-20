@@ -11,9 +11,11 @@ public enum ToolApprovalDecision: Sendable {
 @Observable
 public final class AppState {
     public let store: PersistenceStore
-    public let llmClient: LLMClient
-    public let anthropicClient: AnthropicClient
+    public let router: LLMRouter
     public let mcpManager: MCPManager
+
+    public var llmClient: LLMClient { router.openAIClient }
+    public var anthropicClient: AnthropicClient { router.anthropicClient }
 
     public var settings: AppSettings
     public var conversations: [Conversation] = []
@@ -41,10 +43,9 @@ public final class AppState {
     private var telemetryTask: Task<Void, Never>?
     private var approvalContinuations: [String: CheckedContinuation<ToolApprovalDecision, Never>] = [:]
 
-    public init(store: PersistenceStore = PersistenceStore()) {
+    public init(store: PersistenceStore = PersistenceStore(), router: LLMRouter = LLMRouter()) {
         self.store = store
-        self.llmClient = LLMClient()
-        self.anthropicClient = AnthropicClient()
+        self.router = router
         self.mcpManager = MCPManager(store: store)
         self.settings = store.loadSettings()
         self.conversations = store.loadConversations()
@@ -424,15 +425,7 @@ public final class AppState {
 
         do {
             let key = resolvedAPIKey(for: profile)
-            let models: [String]
-            switch profile.providerKind {
-            case .anthropic:
-                models = try await anthropicClient.fetchModels(profile: profile, apiKey: key)
-            case .openAICompatible:
-                models = try await llmClient.fetchModels(profile: profile, apiKeyOverride: key)
-            case .appleFoundationModel:
-                models = [OnDeviceFoundationModelClient.modelDisplayName]
-            }
+            let models = try await router.fetchModels(profile: profile, apiKey: key)
             if let currentIdx = settings.endpointProfiles.firstIndex(where: { $0.id == profileID }) {
                 settings.endpointProfiles[currentIdx].availableModels = models
                 if settings.endpointProfiles[currentIdx].selectedModel.isEmpty, let first = models.first {
@@ -470,20 +463,8 @@ public final class AppState {
 
     public func pollTelemetryOnce() async {
         let profile = effectiveProfile(for: selectedConversation)
-        if profile.isOnDevice {
-            self.telemetryState = OnDeviceFoundationModelClient.checkAvailability()
-            return
-        }
         let key = resolvedAPIKey(for: profile)
-        if profile.providerKind == .anthropic {
-            if key.isEmpty {
-                self.telemetryState = .offline("Anthropic API key not set. Save your key in Settings → Models & Endpoints.")
-            } else {
-                self.telemetryState = .genericOnline(modelCount: max(1, profile.availableModels.count))
-            }
-            return
-        }
-        let state = await llmClient.fetchServerTelemetry(profile: profile, apiKeyOverride: key)
+        let state = await router.fetchTelemetry(profile: profile, apiKey: key)
         self.telemetryState = state
 
         // Auto-populate model name from minillm /v1/status if profile has none selected yet
@@ -839,33 +820,16 @@ public final class AppState {
             var receivedAnyOutput = false
             var streamError: Error?
 
-            let stream: AsyncThrowingStream<LLMStreamEvent, Error>
-            switch profile.providerKind {
-            case .anthropic:
-                stream = self.anthropicClient.streamChatCompletion(
-                    profile: profile,
-                    apiKey: apiKey,
-                    model: model,
-                    systemPrompt: conv.systemPrompt,
-                    messages: historyForRequest,
-                    tools: tools,
-                    generation: generation,
-                    requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil
-                )
-            case .openAICompatible:
-                stream = self.llmClient.streamChatCompletion(
-                    profile: profile,
-                    apiKeyOverride: apiKey,
-                    model: model,
-                    systemPrompt: conv.systemPrompt,
-                    messages: historyForRequest,
-                    tools: tools,
-                    generation: generation,
-                    requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil
-                )
-            case .appleFoundationModel:
-                return .failed
-            }
+            let stream = self.router.streamHTTPCompletion(
+                profile: profile,
+                apiKey: apiKey,
+                model: model,
+                systemPrompt: conv.systemPrompt,
+                messages: historyForRequest,
+                tools: tools,
+                generation: generation,
+                requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil
+            )
 
             do {
                 for try await event in stream {
@@ -1015,30 +979,7 @@ public final class AppState {
     }
 
     public static func isFailoverEligibleError(_ error: Error) -> Bool {
-        if error is CancellationError { return false }
-        if let llmErr = error as? LLMClientError {
-            switch llmErr {
-            case .cancelled:
-                return false
-            case .localNetworkBlocked:
-                return true
-            case .httpError(let code, _):
-                return code == 408 || code == 429 || (500...599).contains(code)
-            case .invalidURL, .decodingError:
-                return true
-            }
-        }
-        if let onDeviceErr = error as? OnDeviceModelError {
-            switch onDeviceErr {
-            case .cancelled: return false
-            case .unsupportedOS, .unavailable: return true
-            }
-        }
-        let nsErr = error as NSError
-        if nsErr.domain == NSURLErrorDomain {
-            return nsErr.code != NSURLErrorCancelled
-        }
-        return true
+        LLMRouter.isFailoverEligibleError(error)
     }
 
     private func runOnDeviceFoundationModelTurn(
