@@ -157,6 +157,12 @@ private struct BotDetailEditorView: View {
     @State private var iconName: String
     @State private var systemPrompt: String
 
+    // Per-Bot QoS Routing & Failover
+    @State private var preferredProfileID: UUID?
+    @State private var preferredModelOverride: String
+    @State private var fallbackProfileID: UUID?
+    @State private var failoverTimeoutSeconds: Double
+
     // Starling Banking settings
     @State private var watchedSpaceName: String
     @State private var paydayDay: Int
@@ -179,6 +185,11 @@ private struct BotDetailEditorView: View {
         _iconName = State(initialValue: bot.iconName)
         _systemPrompt = State(initialValue: bot.systemPrompt)
 
+        _preferredProfileID = State(initialValue: bot.preferredProfileID)
+        _preferredModelOverride = State(initialValue: bot.preferredModelOverride ?? "")
+        _fallbackProfileID = State(initialValue: bot.fallbackProfileID)
+        _failoverTimeoutSeconds = State(initialValue: bot.failoverTimeoutSeconds ?? 12.0)
+
         let s = bot.starlingSettings ?? StarlingBotSettings()
         _watchedSpaceName = State(initialValue: s.watchedSpaceName)
         _paydayDay = State(initialValue: s.paydayDay)
@@ -189,6 +200,8 @@ private struct BotDetailEditorView: View {
 
     var body: some View {
         Form {
+            qosRoutingSection
+
             if bot.kind == .banking {
                 starlingTokenSection
                 starlingPotWatchSection
@@ -227,6 +240,69 @@ private struct BotDetailEditorView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    // MARK: - Per-Bot QoS Model Routing & Failover
+
+    private var qosRoutingSection: some View {
+        let pinnedProfile = preferredProfileID.flatMap { id in
+            appState.settings.endpointProfiles.first(where: { $0.id == id })
+        }
+
+        return Section {
+            Picker("Primary Endpoint", selection: $preferredProfileID) {
+                Text("Use Global Default (\(appState.settings.activeProfile.name))")
+                    .tag(UUID?.none)
+                Divider()
+                ForEach(appState.settings.endpointProfiles) { profile in
+                    Text("\(profile.name) (\(profile.providerKind.shortBadge))")
+                        .tag(UUID?.some(profile.id))
+                }
+            }
+
+            if let pinned = pinnedProfile, !pinned.isOnDevice {
+                if !pinned.availableModels.isEmpty {
+                    Picker("Pinned Model", selection: $preferredModelOverride) {
+                        Text("Profile Default (\(pinned.selectedModel))").tag("")
+                        Divider()
+                        ForEach(pinned.availableModels, id: \.self) { m in
+                            Text(m).tag(m)
+                        }
+                    }
+                }
+
+                TextField("Model Override (optional)", text: $preferredModelOverride)
+                    .font(.body.monospaced())
+            }
+
+            Picker("Automatic Failover", selection: $fallbackProfileID) {
+                Text("None (No automatic failover)").tag(UUID?.none)
+                Divider()
+                ForEach(appState.settings.endpointProfiles.filter { $0.id != (preferredProfileID ?? appState.settings.activeProfileID) }) { profile in
+                    Text("\(profile.name) (\(profile.providerKind.shortBadge))")
+                        .tag(UUID?.some(profile.id))
+                }
+            }
+
+            if fallbackProfileID != nil {
+                HStack {
+                    Text("Failover Timeout SLA")
+                    Spacer()
+                    Slider(value: $failoverTimeoutSeconds, in: 4...45, step: 1)
+                        .frame(width: 170)
+                    Text("\(Int(failoverTimeoutSeconds))s")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 34, alignment: .trailing)
+                }
+
+                Text("If the primary provider is offline, rate-limited (429), returns 5xx, or doesn't respond within \(Int(failoverTimeoutSeconds))s, Emerald automatically fails over to the backup provider.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("Model Routing & Failover (QoS)")
+        }
     }
 
     // MARK: - Starling API Token Section (Keychain-Only)
@@ -380,6 +456,11 @@ private struct BotDetailEditorView: View {
         updated.subtitle = subtitle
         updated.iconName = iconName
         updated.systemPrompt = systemPrompt
+        updated.preferredProfileID = preferredProfileID
+        let cleanModel = preferredModelOverride.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.preferredModelOverride = cleanModel.isEmpty ? nil : cleanModel
+        updated.fallbackProfileID = fallbackProfileID
+        updated.failoverTimeoutSeconds = fallbackProfileID != nil ? failoverTimeoutSeconds : nil
         if bot.kind == .banking {
             updated.starlingSettings = StarlingBotSettings(
                 watchedSpaceName: watchedSpaceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Monthly Bills" : watchedSpaceName,

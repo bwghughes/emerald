@@ -9,6 +9,10 @@ public enum KeychainStore {
         "starling-pat-\(botID.uuidString)"
     }
 
+    public static func endpointAPIKeyAccount(for profileID: UUID) -> String {
+        "endpoint-api-key-\(profileID.uuidString)"
+    }
+
     public static func saveSecret(_ value: String, account: String) throws {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {

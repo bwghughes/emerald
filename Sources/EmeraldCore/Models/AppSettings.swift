@@ -21,12 +21,27 @@ public enum EndpointURLNormalizer {
             trimmed.removeLast()
         }
 
+        // Preserve explicit versioned prefixes like OpenRouter (/api/v1) and Gemini (/v1beta/openai)
+        let preservedPrefixes = ["/v1beta/openai", "/api/v1"]
+        for prefix in preservedPrefixes {
+            if trimmed.lowercased().hasSuffix(prefix) {
+                return trimmed
+            }
+            for leaf in ["/chat/completions", "/models"] {
+                if trimmed.lowercased().hasSuffix(prefix + leaf) {
+                    return String(trimmed.dropLast(leaf.count))
+                }
+            }
+        }
+
         let suffixesToStrip = [
             "/v1/chat/completions",
             "/v1/completions",
+            "/v1/messages",
             "/v1/models",
             "/v1/status",
             "/chat/completions",
+            "/messages",
             "/status",
             "/v1"
         ]
@@ -44,6 +59,11 @@ public enum EndpointURLNormalizer {
         return trimmed
     }
 
+    private static func hasVersionedOpenAIPrefix(_ base: String) -> Bool {
+        let lower = base.lowercased()
+        return lower.hasSuffix("/v1beta/openai") || lower.hasSuffix("/api/v1")
+    }
+
     public static func apiURL(baseURL: String, path: String) -> URL? {
         let cleanBase = normalizeBaseURL(baseURL)
         guard !cleanBase.isEmpty else { return nil }
@@ -52,11 +72,21 @@ public enum EndpointURLNormalizer {
     }
 
     public static func chatCompletionsURL(baseURL: String) -> URL? {
-        apiURL(baseURL: baseURL, path: "/v1/chat/completions")
+        let cleanBase = normalizeBaseURL(baseURL)
+        guard !cleanBase.isEmpty else { return nil }
+        let path = hasVersionedOpenAIPrefix(cleanBase) ? "/chat/completions" : "/v1/chat/completions"
+        return URL(string: cleanBase + path)
+    }
+
+    public static func anthropicMessagesURL(baseURL: String) -> URL? {
+        apiURL(baseURL: baseURL, path: "/v1/messages")
     }
 
     public static func modelsURL(baseURL: String) -> URL? {
-        apiURL(baseURL: baseURL, path: "/v1/models")
+        let cleanBase = normalizeBaseURL(baseURL)
+        guard !cleanBase.isEmpty else { return nil }
+        let path = hasVersionedOpenAIPrefix(cleanBase) ? "/models" : "/v1/models"
+        return URL(string: cleanBase + path)
     }
 
     public static func statusAPIURL(baseURL: String) -> URL? {
@@ -72,14 +102,24 @@ public enum EndpointURLNormalizer {
 
 public enum EndpointProviderKind: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
     case openAICompatible = "openai"
+    case anthropic = "anthropic"
     case appleFoundationModel = "apple_foundation_model"
 
     public var id: String { rawValue }
 
     public var displayName: String {
         switch self {
-        case .openAICompatible: return "OpenAI-Compatible Server"
+        case .openAICompatible: return "OpenAI-Compatible (minillm / OpenAI / Gemini / OpenRouter)"
+        case .anthropic: return "Anthropic Claude (Messages API)"
         case .appleFoundationModel: return "Apple Foundation Model (On-Device)"
+        }
+    }
+
+    public var shortBadge: String {
+        switch self {
+        case .openAICompatible: return "OpenAI API"
+        case .anthropic: return "Anthropic"
+        case .appleFoundationModel: return "On-Device"
         }
     }
 }
@@ -159,6 +199,54 @@ public struct EndpointProfile: Identifiable, Codable, Hashable, Sendable {
             apiKey: "",
             selectedModel: "Apple On-Device Foundation Model",
             availableModels: ["Apple On-Device Foundation Model"],
+            pollMinillmStatus: false
+        )
+    }
+
+    public static func presetAnthropic() -> EndpointProfile {
+        EndpointProfile(
+            name: "Anthropic Claude",
+            providerKind: .anthropic,
+            baseURL: "https://api.anthropic.com",
+            apiKey: "",
+            selectedModel: "claude-sonnet-4-6",
+            availableModels: ["claude-sonnet-4-6", "claude-opus-4-6", "claude-haiku-4-5-20251001"],
+            pollMinillmStatus: false
+        )
+    }
+
+    public static func presetOpenAI() -> EndpointProfile {
+        EndpointProfile(
+            name: "OpenAI",
+            providerKind: .openAICompatible,
+            baseURL: "https://api.openai.com",
+            apiKey: "",
+            selectedModel: "gpt-4o",
+            availableModels: ["gpt-4o", "gpt-4o-mini", "o3-mini"],
+            pollMinillmStatus: false
+        )
+    }
+
+    public static func presetGoogleGemini() -> EndpointProfile {
+        EndpointProfile(
+            name: "Google Gemini",
+            providerKind: .openAICompatible,
+            baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
+            apiKey: "",
+            selectedModel: "gemini-2.5-flash",
+            availableModels: ["gemini-2.5-flash", "gemini-2.5-pro"],
+            pollMinillmStatus: false
+        )
+    }
+
+    public static func presetOpenRouter() -> EndpointProfile {
+        EndpointProfile(
+            name: "OpenRouter",
+            providerKind: .openAICompatible,
+            baseURL: "https://openrouter.ai/api/v1",
+            apiKey: "",
+            selectedModel: "anthropic/claude-sonnet-4-6",
+            availableModels: ["anthropic/claude-sonnet-4-6", "google/gemini-2.5-flash", "openai/gpt-4o"],
             pollMinillmStatus: false
         )
     }

@@ -246,6 +246,14 @@ private struct SidebarBotRow: View {
     }
 
     private var botSubtitle: String {
+        if let pinnedID = bot.preferredProfileID,
+           let pinned = appState.settings.endpointProfiles.first(where: { $0.id == pinnedID }) {
+            if let fbID = bot.fallbackProfileID,
+               let fb = appState.settings.endpointProfiles.first(where: { $0.id == fbID }) {
+                return "\(pinned.name) → \(fb.name)"
+            }
+            return pinned.name
+        }
         guard bot.kind == .banking else { return bot.subtitle }
         let srvName = bot.managedMCPServerName ?? BotConfig.starlingMCPServerName
         if let srv = appState.mcpManager.serverState(named: srvName), srv.connectionState.isConnected {

@@ -6,10 +6,12 @@ struct EndpointsSettingsView: View {
     @Environment(AppState.self) private var appState
 
     @State private var selectedProfileID: UUID?
+    @State private var apiKeyDraft: String = ""
+    @State private var keyFeedback: String?
+    @State private var keyFeedbackIsError: Bool = false
     @State private var testStatusMessage: String?
     @State private var testSucceeded: Bool?
     @State private var isTesting = false
-    @State private var showAPIKey = false
 
     var body: some View {
         HSplitView {
@@ -22,13 +24,25 @@ struct EndpointsSettingsView: View {
                                 .fill(profile.id == appState.settings.activeProfileID ? Color.emeraldAccent : Color.secondary.opacity(0.3))
                                 .frame(width: 8, height: 8)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(profile.name)
-                                    .font(.callout.weight(.medium))
-                                    .lineLimit(1)
-                                Text(profile.normalizedBaseURL)
-                                    .font(.caption2.monospaced())
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
+                                HStack(spacing: 5) {
+                                    Text(profile.name)
+                                        .font(.callout.weight(.medium))
+                                        .lineLimit(1)
+                                }
+                                HStack(spacing: 4) {
+                                    Text(profile.providerKind.shortBadge)
+                                        .font(.caption2.weight(.medium))
+                                        .foregroundStyle(Color.emeraldAccent)
+                                    if !profile.isOnDevice {
+                                        Text("·")
+                                            .font(.caption2)
+                                            .foregroundStyle(.tertiary)
+                                        Text(profile.normalizedBaseURL)
+                                            .font(.caption2.monospaced())
+                                            .foregroundStyle(.secondary)
+                                            .lineLimit(1)
+                                    }
+                                }
                             }
                         }
                         .padding(.vertical, 2)
@@ -40,13 +54,39 @@ struct EndpointsSettingsView: View {
                 Divider()
 
                 HStack(spacing: 8) {
-                    Button {
-                        addNewProfile()
+                    Menu {
+                        Section("Cloud Frontier Providers") {
+                            Button("Anthropic Claude") { addPreset(EndpointProfile.presetAnthropic()) }
+                            Button("OpenAI") { addPreset(EndpointProfile.presetOpenAI()) }
+                            Button("Google Gemini") { addPreset(EndpointProfile.presetGoogleGemini()) }
+                            Button("OpenRouter") { addPreset(EndpointProfile.presetOpenRouter()) }
+                        }
+                        Divider()
+                        Section("Local / On-Device") {
+                            Button("Custom OpenAI-Compatible (minillm / Ollama / vLLM)") {
+                                addPreset(EndpointProfile(
+                                    name: "Custom Local Server",
+                                    providerKind: .openAICompatible,
+                                    baseURL: "http://localhost:11434",
+                                    pollMinillmStatus: false
+                                ))
+                            }
+                            Button("Apple Foundation Model (On-Device)") {
+                                addPreset(EndpointProfile(
+                                    name: "Apple Foundation Model (On-Device)",
+                                    providerKind: .appleFoundationModel,
+                                    selectedModel: OnDeviceFoundationModelClient.modelDisplayName,
+                                    availableModels: [OnDeviceFoundationModelClient.modelDisplayName],
+                                    pollMinillmStatus: false
+                                ))
+                            }
+                        }
                     } label: {
                         Image(systemName: "plus")
                     }
-                    .buttonStyle(.borderless)
-                    .help("Add Endpoint Profile")
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help("Add Endpoint Profile Preset")
 
                     Button {
                         deleteSelectedProfile()
@@ -62,7 +102,7 @@ struct EndpointsSettingsView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 7)
             }
-            .frame(minWidth: 200, idealWidth: 220, maxWidth: 250)
+            .frame(minWidth: 215, idealWidth: 235, maxWidth: 270)
 
             // Right column: Profile editor
             if let idx = selectedProfileIndex {
@@ -87,6 +127,8 @@ struct EndpointsSettingsView: View {
     private func profileEditor(index: Int) -> some View {
         let profile = appState.settings.endpointProfiles[index]
         let isActive = profile.id == appState.settings.activeProfileID
+        let hasKey = appState.hasEndpointAPIKey(for: profile.id)
+        let maskedKey = appState.endpointAPIKeyMaskedPreview(for: profile.id)
 
         Form {
             Section("Endpoint Configuration") {
@@ -100,40 +142,78 @@ struct EndpointsSettingsView: View {
 
                 if !profile.isOnDevice {
                     VStack(alignment: .leading, spacing: 4) {
-                        TextField("Base URL (e.g. http://192.168.0.59:8080)", text: binding(index, \.baseURL))
+                        TextField("Base URL (e.g. http://192.168.0.59:8080 or https://api.anthropic.com)", text: binding(index, \.baseURL))
                             .font(.body.monospaced())
-                        if let chatURL = EndpointURLNormalizer.chatCompletionsURL(baseURL: profile.baseURL) {
+                        if profile.providerKind == .anthropic,
+                           let msgURL = EndpointURLNormalizer.anthropicMessagesURL(baseURL: profile.baseURL) {
+                            Text("Messages API: \(msgURL.absoluteString)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                        } else if let chatURL = EndpointURLNormalizer.chatCompletionsURL(baseURL: profile.baseURL) {
                             Text("Chat API: \(chatURL.absoluteString)")
                                 .font(.caption2.monospaced())
                                 .foregroundStyle(.secondary)
                         }
                     }
 
-                    HStack {
-                        if showAPIKey {
-                            TextField("API Key (optional)", text: binding(index, \.apiKey))
-                        } else {
-                            SecureField("API Key (optional)", text: binding(index, \.apiKey))
-                        }
-                        Button {
-                            showAPIKey.toggle()
-                        } label: {
-                            Image(systemName: showAPIKey ? "eye.slash" : "eye")
-                        }
-                        .buttonStyle(.borderless)
+                    if profile.providerKind == .openAICompatible {
+                        Toggle("Poll minillm /v1/status live telemetry", isOn: binding(index, \.pollMinillmStatus))
                     }
-
-                    Toggle("Poll minillm /v1/status live telemetry", isOn: binding(index, \.pollMinillmStatus))
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Runs 100% locally via Apple FoundationModels", systemImage: "sparkles")
                             .font(.callout.weight(.medium))
                             .foregroundStyle(Color.emeraldAccent)
-                        Text("Uses macOS SystemLanguageModel.default on-device with zero network calls and native MCP tool calling (including Starling Banking tools). Requires macOS 26+ with Apple Intelligence enabled.")
+                        Text("Uses macOS SystemLanguageModel.default on-device with zero network calls and native MCP tool calling. Requires macOS 26+ with Apple Intelligence enabled.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 4)
+                }
+            }
+
+            if !profile.isOnDevice {
+                Section("API Key (Stored in macOS Keychain)") {
+                    HStack(spacing: 8) {
+                        Image(systemName: hasKey ? "lock.shield.fill" : "key")
+                            .foregroundStyle(hasKey ? Color.emeraldAccent : .secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(hasKey ? "API Key stored in device-only Keychain" : "No API Key stored (optional for local servers)")
+                                .font(.callout.weight(.medium))
+                            if let maskedKey {
+                                Text("Keychain · \(maskedKey)")
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        if hasKey {
+                            Button("Remove", role: .destructive) {
+                                appState.clearEndpointAPIKey(for: profile.id)
+                                apiKeyDraft = ""
+                                keyFeedback = "API key removed from Keychain."
+                                keyFeedbackIsError = false
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+
+                    HStack(spacing: 8) {
+                        SecureField(hasKey ? "Paste new API key to replace..." : "Paste API key...", text: $apiKeyDraft)
+                            .textFieldStyle(.roundedBorder)
+                        Button("Save Key") {
+                            saveAPIKey(for: profile.id)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(Color.emeraldAccent)
+                        .disabled(apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+
+                    if let fb = keyFeedback {
+                        Label(fb, systemImage: keyFeedbackIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(keyFeedbackIsError ? .red : Color.emeraldAccent)
+                    }
                 }
             }
 
@@ -167,13 +247,15 @@ struct EndpointsSettingsView: View {
                     .disabled(isTesting)
 
                     if !isActive {
-                        Button("Set as Active Endpoint") {
-                            appState.selectActiveProfile(id: profile.id)
+                        Button("Set as Global Default") {
+                            appState.settings.activeProfileID = profile.id
+                            appState.saveSettings()
+                            Task { await appState.pollTelemetryOnce() }
                         }
                         .buttonStyle(.borderedProminent)
                         .tint(Color.emeraldAccent)
                     } else {
-                        Label("Active Endpoint", systemImage: "checkmark.circle.fill")
+                        Label("Global Default", systemImage: "checkmark.circle.fill")
                             .font(.caption)
                             .foregroundStyle(Color.emeraldAccent)
                     }
@@ -181,6 +263,7 @@ struct EndpointsSettingsView: View {
                     Spacer()
 
                     if !profile.isOnDevice,
+                       profile.providerKind == .openAICompatible,
                        let statusURL = EndpointURLNormalizer.statusWebURL(baseURL: profile.baseURL),
                        profile.pollMinillmStatus {
                         Button("Open /status") {
@@ -205,6 +288,8 @@ struct EndpointsSettingsView: View {
         .onChange(of: selectedProfileID) { _, _ in
             testStatusMessage = nil
             testSucceeded = nil
+            apiKeyDraft = ""
+            keyFeedback = nil
         }
     }
 
@@ -218,28 +303,45 @@ struct EndpointsSettingsView: View {
         )
     }
 
-    private func addNewProfile() {
-        let newProfile = EndpointProfile(
-            name: "New OpenAI Endpoint",
-            baseURL: "http://localhost:11434",
-            apiKey: "",
-            selectedModel: "",
-            availableModels: [],
-            pollMinillmStatus: false
-        )
-        appState.settings.endpointProfiles.append(newProfile)
+    private func addPreset(_ profile: EndpointProfile) {
+        appState.settings.endpointProfiles.append(profile)
         appState.saveSettings()
-        selectedProfileID = newProfile.id
+        appState.refreshKeychainTokenFlags()
+        selectedProfileID = profile.id
     }
 
     private func deleteSelectedProfile() {
         guard let id = selectedProfileID, appState.settings.endpointProfiles.count > 1 else { return }
+        appState.clearEndpointAPIKey(for: id)
         appState.settings.endpointProfiles.removeAll { $0.id == id }
         if appState.settings.activeProfileID == id {
             appState.settings.activeProfileID = appState.settings.endpointProfiles[0].id
         }
+        // Clean up any bot pins referencing deleted profile
+        for idx in appState.settings.bots.indices {
+            if appState.settings.bots[idx].preferredProfileID == id {
+                appState.settings.bots[idx].preferredProfileID = nil
+            }
+            if appState.settings.bots[idx].fallbackProfileID == id {
+                appState.settings.bots[idx].fallbackProfileID = nil
+            }
+        }
         selectedProfileID = appState.settings.activeProfileID
         appState.saveSettings()
+    }
+
+    private func saveAPIKey(for profileID: UUID) {
+        let trimmed = apiKeyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        do {
+            try appState.saveEndpointAPIKey(trimmed, for: profileID)
+            apiKeyDraft = ""
+            keyFeedback = "API key saved securely in macOS Keychain."
+            keyFeedbackIsError = false
+        } catch {
+            keyFeedback = error.localizedDescription
+            keyFeedbackIsError = true
+        }
     }
 
     private func testConnectionAndFetchModels(profileID: UUID) {
@@ -247,9 +349,7 @@ struct EndpointsSettingsView: View {
         testStatusMessage = nil
         Task {
             let result = await appState.refreshModels(for: profileID, silent: true)
-            if profileID == appState.settings.activeProfileID {
-                await appState.pollTelemetryOnce()
-            }
+            await appState.pollTelemetryOnce()
             isTesting = false
             switch result {
             case .success(let models):

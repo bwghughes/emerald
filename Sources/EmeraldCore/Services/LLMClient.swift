@@ -403,7 +403,7 @@ public final class LLMClient: Sendable {
 
     // MARK: - Fetch Models
 
-    public func fetchModels(profile: EndpointProfile) async throws -> [String] {
+    public func fetchModels(profile: EndpointProfile, apiKeyOverride: String? = nil) async throws -> [String] {
         guard let url = EndpointURLNormalizer.modelsURL(baseURL: profile.baseURL) else {
             throw LLMClientError.invalidURL(profile.baseURL)
         }
@@ -411,7 +411,7 @@ public final class LLMClient: Sendable {
         var req = URLRequest(url: url)
         req.httpMethod = "GET"
         req.cachePolicy = .reloadIgnoringLocalCacheData
-        applyAuth(to: &req, apiKey: profile.apiKey)
+        applyAuth(to: &req, apiKey: apiKeyOverride ?? profile.apiKey)
 
         let data: Data
         let response: URLResponse
@@ -434,13 +434,14 @@ public final class LLMClient: Sendable {
 
     // MARK: - Fetch Telemetry (/v1/status with fallback to /v1/models)
 
-    public func fetchServerTelemetry(profile: EndpointProfile) async -> ServerTelemetryState {
+    public func fetchServerTelemetry(profile: EndpointProfile, apiKeyOverride: String? = nil) async -> ServerTelemetryState {
+        let effectiveKey = apiKeyOverride ?? profile.apiKey
         if profile.pollMinillmStatus,
            let statusURL = EndpointURLNormalizer.statusAPIURL(baseURL: profile.baseURL) {
             var req = URLRequest(url: statusURL)
             req.httpMethod = "GET"
             req.cachePolicy = .reloadIgnoringLocalCacheData
-            applyAuth(to: &req, apiKey: profile.apiKey)
+            applyAuth(to: &req, apiKey: effectiveKey)
 
             do {
                 let (data, response) = try await telemetrySession.data(for: req)
@@ -464,7 +465,7 @@ public final class LLMClient: Sendable {
 
         // Generic OpenAI-compatible fallback
         do {
-            let models = try await fetchModels(profile: profile)
+            let models = try await fetchModels(profile: profile, apiKeyOverride: effectiveKey)
             return .genericOnline(modelCount: models.count)
         } catch {
             return .offline(error.localizedDescription)
@@ -475,11 +476,13 @@ public final class LLMClient: Sendable {
 
     public func streamChatCompletion(
         profile: EndpointProfile,
+        apiKeyOverride: String? = nil,
         model: String,
         systemPrompt: String,
         messages: [ChatMessage],
         tools: [MCPTool],
-        generation: GenerationParameters
+        generation: GenerationParameters,
+        requestTimeoutSeconds: Double? = nil
     ) -> AsyncThrowingStream<LLMStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
@@ -557,7 +560,10 @@ public final class LLMClient: Sendable {
                     req.httpMethod = "POST"
                     req.setValue("application/json", forHTTPHeaderField: "Content-Type")
                     req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-                    applyAuth(to: &req, apiKey: profile.apiKey)
+                    if let timeout = requestTimeoutSeconds {
+                        req.timeoutInterval = timeout
+                    }
+                    applyAuth(to: &req, apiKey: apiKeyOverride ?? profile.apiKey)
                     req.httpBody = try JSONEncoder().encode(body)
 
                     let bytes: URLSession.AsyncBytes

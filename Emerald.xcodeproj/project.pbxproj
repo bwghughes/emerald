@@ -12,6 +12,7 @@
 		13A37E043B9CBFDE29497095 /* ChatModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18E0414706F125144D0FFDD9 /* ChatModels.swift */; };
 		40AD03706DBF26820B20150B /* MCPModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC4BE64553B3A9A8D4C8AE25 /* MCPModels.swift */; };
 		27E77E21BE9FAA50957BE47D /* ServerStatusModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF940A0086DA2F193F022E41 /* ServerStatusModels.swift */; };
+		D09FF38D2E6877A68FB6EC69 /* AnthropicClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58458B39871864B571B9B688 /* AnthropicClient.swift */; };
 		F283C63550F302A076049821 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0249557BC35BA0E58FD1E1B5 /* KeychainStore.swift */; };
 		E423C5B4ACBCE0ABF65005D2 /* LLMClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C4BE5976AC1DD21D9B7B8E1 /* LLMClient.swift */; };
 		89CDA6B42944F235B08729A3 /* MCPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ECDFE9842A442D2A4DBC648 /* MCPClient.swift */; };
@@ -120,6 +121,7 @@
 		18E0414706F125144D0FFDD9 /* ChatModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatModels.swift"; path = "Sources/EmeraldCore/Models/ChatModels.swift"; sourceTree = SOURCE_ROOT; };
 		DC4BE64553B3A9A8D4C8AE25 /* MCPModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPModels.swift"; path = "Sources/EmeraldCore/Models/MCPModels.swift"; sourceTree = SOURCE_ROOT; };
 		CF940A0086DA2F193F022E41 /* ServerStatusModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ServerStatusModels.swift"; path = "Sources/EmeraldCore/Models/ServerStatusModels.swift"; sourceTree = SOURCE_ROOT; };
+		58458B39871864B571B9B688 /* AnthropicClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AnthropicClient.swift"; path = "Sources/EmeraldCore/Services/AnthropicClient.swift"; sourceTree = SOURCE_ROOT; };
 		0249557BC35BA0E58FD1E1B5 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "KeychainStore.swift"; path = "Sources/EmeraldCore/Services/KeychainStore.swift"; sourceTree = SOURCE_ROOT; };
 		1C4BE5976AC1DD21D9B7B8E1 /* LLMClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "LLMClient.swift"; path = "Sources/EmeraldCore/Services/LLMClient.swift"; sourceTree = SOURCE_ROOT; };
 		8ECDFE9842A442D2A4DBC648 /* MCPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPClient.swift"; path = "Sources/EmeraldCore/Services/MCPClient.swift"; sourceTree = SOURCE_ROOT; };
@@ -265,6 +267,7 @@
 				18E0414706F125144D0FFDD9 /* ChatModels.swift */,
 				DC4BE64553B3A9A8D4C8AE25 /* MCPModels.swift */,
 				CF940A0086DA2F193F022E41 /* ServerStatusModels.swift */,
+				58458B39871864B571B9B688 /* AnthropicClient.swift */,
 				0249557BC35BA0E58FD1E1B5 /* KeychainStore.swift */,
 				1C4BE5976AC1DD21D9B7B8E1 /* LLMClient.swift */,
 				8ECDFE9842A442D2A4DBC648 /* MCPClient.swift */,
@@ -481,6 +484,7 @@
 				13A37E043B9CBFDE29497095 /* ChatModels.swift in Sources */,
 				40AD03706DBF26820B20150B /* MCPModels.swift in Sources */,
 				27E77E21BE9FAA50957BE47D /* ServerStatusModels.swift in Sources */,
+				D09FF38D2E6877A68FB6EC69 /* AnthropicClient.swift in Sources */,
 				F283C63550F302A076049821 /* KeychainStore.swift in Sources */,
 				E423C5B4ACBCE0ABF65005D2 /* LLMClient.swift in Sources */,
 				89CDA6B42944F235B08729A3 /* MCPClient.swift in Sources */,

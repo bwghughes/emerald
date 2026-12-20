@@ -60,6 +60,11 @@ public struct BotConfig: Identifiable, Codable, Hashable, Sendable {
     public var starterPrompts: [BotStarterPrompt]
     public var managedMCPServerName: String?
     public var starlingSettings: StarlingBotSettings?
+    // Per-Bot QoS Model Routing & Failover
+    public var preferredProfileID: UUID?
+    public var preferredModelOverride: String?
+    public var fallbackProfileID: UUID?
+    public var failoverTimeoutSeconds: Double?
 
     public init(
         id: UUID = UUID(),
@@ -70,7 +75,11 @@ public struct BotConfig: Identifiable, Codable, Hashable, Sendable {
         systemPrompt: String,
         starterPrompts: [BotStarterPrompt] = [],
         managedMCPServerName: String? = nil,
-        starlingSettings: StarlingBotSettings? = nil
+        starlingSettings: StarlingBotSettings? = nil,
+        preferredProfileID: UUID? = nil,
+        preferredModelOverride: String? = nil,
+        fallbackProfileID: UUID? = nil,
+        failoverTimeoutSeconds: Double? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -81,6 +90,27 @@ public struct BotConfig: Identifiable, Codable, Hashable, Sendable {
         self.starterPrompts = starterPrompts
         self.managedMCPServerName = managedMCPServerName
         self.starlingSettings = starlingSettings
+        self.preferredProfileID = preferredProfileID
+        self.preferredModelOverride = preferredModelOverride
+        self.fallbackProfileID = fallbackProfileID
+        self.failoverTimeoutSeconds = failoverTimeoutSeconds
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try c.decode(UUID.self, forKey: .id)
+        self.kind = try c.decode(BotKind.self, forKey: .kind)
+        self.name = try c.decode(String.self, forKey: .name)
+        self.subtitle = try c.decodeIfPresent(String.self, forKey: .subtitle) ?? ""
+        self.iconName = try c.decodeIfPresent(String.self, forKey: .iconName) ?? "sparkles"
+        self.systemPrompt = try c.decodeIfPresent(String.self, forKey: .systemPrompt) ?? ""
+        self.starterPrompts = try c.decodeIfPresent([BotStarterPrompt].self, forKey: .starterPrompts) ?? []
+        self.managedMCPServerName = try c.decodeIfPresent(String.self, forKey: .managedMCPServerName)
+        self.starlingSettings = try c.decodeIfPresent(StarlingBotSettings.self, forKey: .starlingSettings)
+        self.preferredProfileID = try c.decodeIfPresent(UUID.self, forKey: .preferredProfileID)
+        self.preferredModelOverride = try c.decodeIfPresent(String.self, forKey: .preferredModelOverride)
+        self.fallbackProfileID = try c.decodeIfPresent(UUID.self, forKey: .fallbackProfileID)
+        self.failoverTimeoutSeconds = try c.decodeIfPresent(Double.self, forKey: .failoverTimeoutSeconds)
     }
 
     public static let generalBotID = UUID(uuidString: "00000000-0000-4000-8000-00000000B001")!

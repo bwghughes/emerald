@@ -12,6 +12,7 @@ public enum ToolApprovalDecision: Sendable {
 public final class AppState {
     public let store: PersistenceStore
     public let llmClient: LLMClient
+    public let anthropicClient: AnthropicClient
     public let mcpManager: MCPManager
 
     public var settings: AppSettings
@@ -30,9 +31,11 @@ public final class AppState {
     public private(set) var telemetryState: ServerTelemetryState = .unknown
     public private(set) var isRefreshingModels: Bool = false
 
-    // Bot UI & Starling Keychain state
+    // Bot UI & Keychain state
     public var botSettingsSheetTargetID: UUID?
     public private(set) var starlingTokenConfiguredByBotID: [UUID: Bool] = [:]
+    public private(set) var endpointAPIKeyConfiguredByProfileID: [UUID: Bool] = [:]
+    public var failoverBannerMessage: String?
 
     private var generationTask: Task<Void, Never>?
     private var telemetryTask: Task<Void, Never>?
@@ -41,9 +44,11 @@ public final class AppState {
     public init(store: PersistenceStore = PersistenceStore()) {
         self.store = store
         self.llmClient = LLMClient()
+        self.anthropicClient = AnthropicClient()
         self.mcpManager = MCPManager(store: store)
         self.settings = store.loadSettings()
         self.conversations = store.loadConversations()
+        migratePlaintextEndpointKeysToKeychain()
         refreshKeychainTokenFlags()
 
         if let first = conversationsForBot(settings.activeBot).first {
@@ -122,6 +127,9 @@ public final class AppState {
         } else {
             _ = createNewConversation()
         }
+        Task {
+            await pollTelemetryOnce()
+        }
     }
 
     public func hasStarlingToken(for botID: UUID) -> Bool {
@@ -133,11 +141,19 @@ public final class AppState {
     }
 
     public func refreshKeychainTokenFlags() {
-        var flags: [UUID: Bool] = [:]
+        var botFlags: [UUID: Bool] = [:]
         for bot in settings.bots where bot.kind == .banking {
-            flags[bot.id] = KeychainStore.hasSecret(account: KeychainStore.starlingTokenKey(for: bot.id))
+            botFlags[bot.id] = KeychainStore.hasSecret(account: KeychainStore.starlingTokenKey(for: bot.id))
         }
-        starlingTokenConfiguredByBotID = flags
+        starlingTokenConfiguredByBotID = botFlags
+
+        var endpointFlags: [UUID: Bool] = [:]
+        for profile in settings.endpointProfiles {
+            endpointFlags[profile.id] = KeychainStore.hasSecret(
+                account: KeychainStore.endpointAPIKeyAccount(for: profile.id)
+            ) || !profile.apiKey.isEmpty
+        }
+        endpointAPIKeyConfiguredByProfileID = endpointFlags
     }
 
     public func saveStarlingToken(_ token: String, for botID: UUID) async throws {
@@ -241,23 +257,101 @@ public final class AppState {
         saveSettings()
     }
 
+    public func bot(for conversation: Conversation?) -> BotConfig {
+        if let bid = conversation?.botID,
+           let match = settings.bots.first(where: { $0.id == bid }) {
+            return match
+        }
+        return settings.activeBot
+    }
+
     public func effectiveProfile(for conversation: Conversation?) -> EndpointProfile {
         if let pid = conversation?.endpointProfileID,
            let match = settings.endpointProfiles.first(where: { $0.id == pid }) {
             return match
         }
+        let targetBot = bot(for: conversation)
+        if let pinnedID = targetBot.preferredProfileID,
+           let match = settings.endpointProfiles.first(where: { $0.id == pinnedID }) {
+            return match
+        }
         return settings.activeProfile
     }
 
-    public func effectiveModel(for conversation: Conversation?) -> String {
-        if let override = conversation?.modelOverride, !override.isEmpty {
+    public func fallbackProfile(for conversation: Conversation?) -> EndpointProfile? {
+        let targetBot = bot(for: conversation)
+        guard let fbID = targetBot.fallbackProfileID else { return nil }
+        let primary = effectiveProfile(for: conversation)
+        guard fbID != primary.id else { return nil }
+        return settings.endpointProfiles.first(where: { $0.id == fbID })
+    }
+
+    public func effectiveModel(for conversation: Conversation?, profile: EndpointProfile? = nil) -> String {
+        let resolvedProfile = profile ?? effectiveProfile(for: conversation)
+        if profile == nil, let override = conversation?.modelOverride, !override.isEmpty {
             return override
         }
-        let profile = effectiveProfile(for: conversation)
-        if !profile.selectedModel.isEmpty {
-            return profile.selectedModel
+        let targetBot = bot(for: conversation)
+        if profile == nil || resolvedProfile.id == targetBot.preferredProfileID,
+           let botModel = targetBot.preferredModelOverride, !botModel.isEmpty {
+            return botModel
         }
-        return profile.availableModels.first ?? "default"
+        if !resolvedProfile.selectedModel.isEmpty {
+            return resolvedProfile.selectedModel
+        }
+        return resolvedProfile.availableModels.first ?? "default"
+    }
+
+    public func resolvedAPIKey(for profile: EndpointProfile) -> String {
+        if let secret = KeychainStore.readSecret(account: KeychainStore.endpointAPIKeyAccount(for: profile.id)),
+           !secret.isEmpty {
+            return secret
+        }
+        return profile.apiKey
+    }
+
+    public func hasEndpointAPIKey(for profileID: UUID) -> Bool {
+        endpointAPIKeyConfiguredByProfileID[profileID]
+            ?? KeychainStore.hasSecret(account: KeychainStore.endpointAPIKeyAccount(for: profileID))
+    }
+
+    public func endpointAPIKeyMaskedPreview(for profileID: UUID) -> String? {
+        KeychainStore.maskedPreview(account: KeychainStore.endpointAPIKeyAccount(for: profileID))
+    }
+
+    public func saveEndpointAPIKey(_ key: String, for profileID: UUID) throws {
+        try KeychainStore.saveSecret(key, account: KeychainStore.endpointAPIKeyAccount(for: profileID))
+        if let idx = settings.endpointProfiles.firstIndex(where: { $0.id == profileID }) {
+            settings.endpointProfiles[idx].apiKey = ""
+            saveSettings()
+        }
+        refreshKeychainTokenFlags()
+    }
+
+    public func clearEndpointAPIKey(for profileID: UUID) {
+        KeychainStore.deleteSecret(account: KeychainStore.endpointAPIKeyAccount(for: profileID))
+        if let idx = settings.endpointProfiles.firstIndex(where: { $0.id == profileID }) {
+            settings.endpointProfiles[idx].apiKey = ""
+            saveSettings()
+        }
+        refreshKeychainTokenFlags()
+    }
+
+    private func migratePlaintextEndpointKeysToKeychain() {
+        var didChange = false
+        for idx in settings.endpointProfiles.indices {
+            let raw = settings.endpointProfiles[idx].apiKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !raw.isEmpty {
+                let account = KeychainStore.endpointAPIKeyAccount(for: settings.endpointProfiles[idx].id)
+                if (try? KeychainStore.saveSecret(raw, account: account)) != nil {
+                    settings.endpointProfiles[idx].apiKey = ""
+                    didChange = true
+                }
+            }
+        }
+        if didChange {
+            saveSettings()
+        }
     }
 
     public func effectiveGeneration(for conversation: Conversation?) -> GenerationParameters {
@@ -271,22 +365,34 @@ public final class AppState {
     }
 
     public func selectActiveProfile(id: UUID) {
-        settings.activeProfileID = id
+        if let botIdx = settings.bots.firstIndex(where: { $0.id == settings.selectedBotID }),
+           settings.bots[botIdx].preferredProfileID != nil {
+            // If current Bot has a pinned profile, switch that Bot's pinned profile from the toolbar
+            settings.bots[botIdx].preferredProfileID = id
+            settings.bots[botIdx].preferredModelOverride = nil
+        } else {
+            settings.activeProfileID = id
+        }
         saveSettings()
         Task {
             await pollTelemetryOnce()
-            await refreshModelsForActiveProfile(silent: true)
+            _ = await refreshModels(for: id, silent: true)
         }
     }
 
     public func selectModelForActiveProfile(_ model: String) {
-        if let idx = settings.endpointProfiles.firstIndex(where: { $0.id == settings.activeProfileID }) {
+        let targetProfile = effectiveProfile(for: selectedConversation)
+        if let idx = settings.endpointProfiles.firstIndex(where: { $0.id == targetProfile.id }) {
             settings.endpointProfiles[idx].selectedModel = model
             if !settings.endpointProfiles[idx].availableModels.contains(model), !model.isEmpty {
                 settings.endpointProfiles[idx].availableModels.append(model)
             }
-            saveSettings()
         }
+        if let botIdx = settings.bots.firstIndex(where: { $0.id == settings.selectedBotID }),
+           settings.bots[botIdx].preferredProfileID == targetProfile.id {
+            settings.bots[botIdx].preferredModelOverride = model
+        }
+        saveSettings()
         if let cIdx = selectedConversationIndex {
             conversations[cIdx].modelOverride = nil
             persistConversation(at: cIdx)
@@ -298,7 +404,8 @@ public final class AppState {
             return .failure(LLMClientError.invalidURL("Profile not found"))
         }
 
-        if settings.endpointProfiles[idx].isOnDevice {
+        let profile = settings.endpointProfiles[idx]
+        if profile.isOnDevice {
             let state = OnDeviceFoundationModelClient.checkAvailability()
             if case .offline(let reason) = state {
                 let err = OnDeviceModelError.unavailable(reason)
@@ -316,7 +423,16 @@ public final class AppState {
         defer { isRefreshingModels = false }
 
         do {
-            let models = try await llmClient.fetchModels(profile: settings.endpointProfiles[idx])
+            let key = resolvedAPIKey(for: profile)
+            let models: [String]
+            switch profile.providerKind {
+            case .anthropic:
+                models = try await anthropicClient.fetchModels(profile: profile, apiKey: key)
+            case .openAICompatible:
+                models = try await llmClient.fetchModels(profile: profile, apiKeyOverride: key)
+            case .appleFoundationModel:
+                models = [OnDeviceFoundationModelClient.modelDisplayName]
+            }
             if let currentIdx = settings.endpointProfiles.firstIndex(where: { $0.id == profileID }) {
                 settings.endpointProfiles[currentIdx].availableModels = models
                 if settings.endpointProfiles[currentIdx].selectedModel.isEmpty, let first = models.first {
@@ -334,7 +450,8 @@ public final class AppState {
     }
 
     public func refreshModelsForActiveProfile(silent: Bool = false) async {
-        _ = await refreshModels(for: settings.activeProfileID, silent: silent)
+        let profile = effectiveProfile(for: selectedConversation)
+        _ = await refreshModels(for: profile.id, silent: silent)
     }
 
     // MARK: - Telemetry Polling
@@ -357,7 +474,16 @@ public final class AppState {
             self.telemetryState = OnDeviceFoundationModelClient.checkAvailability()
             return
         }
-        let state = await llmClient.fetchServerTelemetry(profile: profile)
+        let key = resolvedAPIKey(for: profile)
+        if profile.providerKind == .anthropic {
+            if key.isEmpty {
+                self.telemetryState = .offline("Anthropic API key not set. Save your key in Settings → Models & Endpoints.")
+            } else {
+                self.telemetryState = .genericOnline(modelCount: max(1, profile.availableModels.count))
+            }
+            return
+        }
+        let state = await llmClient.fetchServerTelemetry(profile: profile, apiKeyOverride: key)
         self.telemetryState = state
 
         // Auto-populate model name from minillm /v1/status if profile has none selected yet
@@ -620,6 +746,7 @@ public final class AppState {
 
     private func startAssistantLoop(conversationID: UUID) {
         transientBannerError = nil
+        failoverBannerMessage = nil
         isGenerating = true
 
         generationTask = Task { [weak self] in
@@ -629,197 +756,314 @@ public final class AppState {
                 self.generationTask = nil
             }
 
-            let generationParams = self.effectiveGeneration(for: self.conversation(by: conversationID))
+            guard let initialConv = self.conversation(by: conversationID) else { return }
+            let generationParams = self.effectiveGeneration(for: initialConv)
+            let primaryProfile = self.effectiveProfile(for: initialConv)
+            let fallback = self.fallbackProfile(for: initialConv)
+            let targetBot = self.bot(for: initialConv)
+            let slaTimeout: Double? = fallback != nil ? max(3.0, targetBot.failoverTimeoutSeconds ?? 12.0) : nil
 
-            // Branch for Apple On-Device Foundation Model (handles its own internal tool-calling loop)
-            if let initialConv = self.conversation(by: conversationID),
-               self.effectiveProfile(for: initialConv).isOnDevice {
-                await self.runOnDeviceFoundationModelTurn(
+            let primaryOutcome = await self.runProviderSession(
+                conversationID: conversationID,
+                profile: primaryProfile,
+                model: self.effectiveModel(for: initialConv, profile: primaryProfile),
+                generation: generationParams,
+                requestTimeoutSeconds: slaTimeout,
+                isFailoverAttempt: false,
+                suppressErrorIfFailoverEligible: fallback != nil
+            )
+
+            if case .failoverEligible(let reason, let failedMsgID) = primaryOutcome,
+               let fallbackProfile = fallback,
+               !Task.isCancelled {
+                // Remove empty failed assistant shell before re-running seamlessly on the failover provider
+                self.removeMessage(id: failedMsgID, in: conversationID)
+                let notice = "Primary '\(primaryProfile.name)' unavailable (\(reason)) — failed over to '\(fallbackProfile.name)'."
+                self.failoverBannerMessage = notice
+                self.transientBannerError = notice
+
+                let fbModel = self.effectiveModel(for: self.conversation(by: conversationID), profile: fallbackProfile)
+                _ = await self.runProviderSession(
                     conversationID: conversationID,
-                    generation: generationParams
+                    profile: fallbackProfile,
+                    model: fbModel,
+                    generation: generationParams,
+                    requestTimeoutSeconds: nil,
+                    isFailoverAttempt: true,
+                    suppressErrorIfFailoverEligible: false
                 )
-                return
-            }
-
-            let maxIterations = max(1, generationParams.maxToolIterations)
-
-            for _ in 0..<maxIterations {
-                if Task.isCancelled { break }
-                guard let conv = self.conversation(by: conversationID) else { break }
-
-                let profile = self.effectiveProfile(for: conv)
-                let model = self.effectiveModel(for: conv)
-                let tools = self.mcpManager.activeTools(excluding: conv.disabledMCPServers)
-
-                let assistantMsg = ChatMessage(role: .assistant, content: "", reasoning: "", modelUsed: model)
-                let assistantMsgID = assistantMsg.id
-                self.appendMessage(assistantMsg, to: conversationID)
-
-                let historyForRequest = conv.messages // excludes the newly appended empty assistantMsg
-
-                var completedToolCalls: [StreamedToolCall] = []
-                var streamFailed = false
-
-                let stream = self.llmClient.streamChatCompletion(
-                    profile: profile,
-                    model: model,
-                    systemPrompt: conv.systemPrompt,
-                    messages: historyForRequest,
-                    tools: tools,
-                    generation: generationParams
-                )
-
-                do {
-                    for try await event in stream {
-                        if Task.isCancelled { break }
-                        switch event {
-                        case .contentDelta(let delta):
-                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                                msg.content += delta
-                            }
-                        case .reasoningDelta(let delta):
-                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                                msg.reasoning += delta
-                            }
-                        case .toolCallsUpdated(let streamedCalls):
-                            let records = self.makeToolCallRecords(from: streamedCalls)
-                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                                msg.toolCalls = records
-                            }
-                        case .metricsUpdated(let metrics):
-                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                                msg.metrics = metrics
-                            }
-                        case .finished(_, let toolCalls, let metrics):
-                            completedToolCalls = toolCalls
-                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                                if let m = metrics { msg.metrics = m }
-                                if !toolCalls.isEmpty {
-                                    msg.toolCalls = self.makeToolCallRecords(from: toolCalls)
-                                }
-                            }
-                        }
-                    }
-                } catch is CancellationError {
-                    streamFailed = true
-                } catch let err as LLMClientError where err.errorDescription == LLMClientError.cancelled.errorDescription {
-                    streamFailed = true
-                } catch {
-                    streamFailed = true
-                    self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                        msg.errorMessage = error.localizedDescription
-                    }
-                }
-
-                self.persistConversation(id: conversationID)
-
-                if streamFailed || Task.isCancelled || completedToolCalls.isEmpty {
-                    break
-                }
-
-                // Execute tool calls (with approval checks) and append tool result messages
-                let records = self.makeToolCallRecords(from: completedToolCalls)
-                for (tcIdx, record) in records.enumerated() {
-                    if Task.isCancelled { break }
-
-                    let decision = await self.obtainApproval(for: record)
-                    if Task.isCancelled { break }
-
-                    if decision == .alwaysAllow {
-                        let key = AppSettings.toolPermissionKey(serverName: record.serverName, toolName: record.toolName)
-                        self.settings.alwaysAllowedTools.insert(key)
-                        self.saveSettings()
-                    }
-
-                    if decision == .deny {
-                        let denialText = "Tool call denied by user."
-                        self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
-                            tc.status = .denied
-                            tc.resultText = denialText
-                            tc.isError = true
-                        }
-                        self.appendMessage(
-                            ChatMessage(
-                                role: .tool,
-                                content: denialText,
-                                toolCallID: record.id,
-                                toolName: record.qualifiedName
-                            ),
-                            to: conversationID
-                        )
-                        continue
-                    }
-
-                    self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
-                        tc.status = .running
-                    }
-
-                    let start = Date()
-                    do {
-                        let result = try await self.mcpManager.callTool(
-                            serverName: record.serverName,
-                            toolName: record.toolName,
-                            argumentsJSON: record.argumentsJSON
-                        )
-                        let elapsed = Date().timeIntervalSince(start) * 1000.0
-                        self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
-                            tc.status = result.isError ? .failed : .completed
-                            tc.resultText = result.text
-                            tc.isError = result.isError
-                            tc.durationMs = elapsed
-                        }
-                        self.appendMessage(
-                            ChatMessage(
-                                role: .tool,
-                                content: result.text.isEmpty ? "(empty tool result)" : result.text,
-                                toolCallID: record.id,
-                                toolName: record.qualifiedName
-                            ),
-                            to: conversationID
-                        )
-                    } catch {
-                        let elapsed = Date().timeIntervalSince(start) * 1000.0
-                        let errText = "Error executing tool: \(error.localizedDescription)"
-                        self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
-                            tc.status = .failed
-                            tc.resultText = errText
-                            tc.isError = true
-                            tc.durationMs = elapsed
-                        }
-                        self.appendMessage(
-                            ChatMessage(
-                                role: .tool,
-                                content: errText,
-                                toolCallID: record.id,
-                                toolName: record.qualifiedName
-                            ),
-                            to: conversationID
-                        )
-                    }
-                }
-
-                self.persistConversation(id: conversationID)
             }
         }
     }
 
+    private enum ProviderRunOutcome {
+        case succeeded
+        case failed
+        case failoverEligible(reason: String, messageID: UUID)
+    }
+
+    private func runProviderSession(
+        conversationID: UUID,
+        profile: EndpointProfile,
+        model: String,
+        generation: GenerationParameters,
+        requestTimeoutSeconds: Double?,
+        isFailoverAttempt: Bool,
+        suppressErrorIfFailoverEligible: Bool
+    ) async -> ProviderRunOutcome {
+        if profile.isOnDevice {
+            return await self.runOnDeviceFoundationModelTurn(
+                conversationID: conversationID,
+                generation: generation,
+                isFailoverAttempt: isFailoverAttempt,
+                suppressErrorIfFailoverEligible: suppressErrorIfFailoverEligible
+            )
+        }
+
+        let maxIterations = max(1, generation.maxToolIterations)
+
+        for iteration in 0..<maxIterations {
+            if Task.isCancelled { return .failed }
+            guard let conv = self.conversation(by: conversationID) else { return .failed }
+
+            let tools = self.mcpManager.activeTools(excluding: conv.disabledMCPServers)
+            let displayModel = isFailoverAttempt ? "\(model) (Failover)" : model
+            let assistantMsg = ChatMessage(role: .assistant, content: "", reasoning: "", modelUsed: displayModel)
+            let assistantMsgID = assistantMsg.id
+            self.appendMessage(assistantMsg, to: conversationID)
+
+            let historyForRequest = conv.messages
+            let apiKey = self.resolvedAPIKey(for: profile)
+
+            var completedToolCalls: [StreamedToolCall] = []
+            var receivedAnyOutput = false
+            var streamError: Error?
+
+            let stream: AsyncThrowingStream<LLMStreamEvent, Error>
+            switch profile.providerKind {
+            case .anthropic:
+                stream = self.anthropicClient.streamChatCompletion(
+                    profile: profile,
+                    apiKey: apiKey,
+                    model: model,
+                    systemPrompt: conv.systemPrompt,
+                    messages: historyForRequest,
+                    tools: tools,
+                    generation: generation,
+                    requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil
+                )
+            case .openAICompatible:
+                stream = self.llmClient.streamChatCompletion(
+                    profile: profile,
+                    apiKeyOverride: apiKey,
+                    model: model,
+                    systemPrompt: conv.systemPrompt,
+                    messages: historyForRequest,
+                    tools: tools,
+                    generation: generation,
+                    requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil
+                )
+            case .appleFoundationModel:
+                return .failed
+            }
+
+            do {
+                for try await event in stream {
+                    if Task.isCancelled { break }
+                    switch event {
+                    case .contentDelta(let delta):
+                        receivedAnyOutput = true
+                        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                            msg.content += delta
+                        }
+                    case .reasoningDelta(let delta):
+                        receivedAnyOutput = true
+                        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                            msg.reasoning += delta
+                        }
+                    case .toolCallsUpdated(let streamedCalls):
+                        receivedAnyOutput = true
+                        let records = self.makeToolCallRecords(from: streamedCalls)
+                        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                            msg.toolCalls = records
+                        }
+                    case .metricsUpdated(let metrics):
+                        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                            msg.metrics = metrics
+                        }
+                    case .finished(_, let toolCalls, let metrics):
+                        completedToolCalls = toolCalls
+                        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                            if let m = metrics { msg.metrics = m }
+                            if !toolCalls.isEmpty {
+                                msg.toolCalls = self.makeToolCallRecords(from: toolCalls)
+                            }
+                        }
+                    }
+                }
+            } catch is CancellationError {
+                self.persistConversation(id: conversationID)
+                return .failed
+            } catch let err as LLMClientError where err.errorDescription == LLMClientError.cancelled.errorDescription {
+                self.persistConversation(id: conversationID)
+                return .failed
+            } catch {
+                streamError = error
+            }
+
+            if let error = streamError {
+                if iteration == 0 && !receivedAnyOutput && suppressErrorIfFailoverEligible && Self.isFailoverEligibleError(error) {
+                    return .failoverEligible(reason: error.localizedDescription, messageID: assistantMsgID)
+                }
+                self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                    msg.errorMessage = error.localizedDescription
+                }
+                self.persistConversation(id: conversationID)
+                return .failed
+            }
+
+            self.persistConversation(id: conversationID)
+
+            if Task.isCancelled || completedToolCalls.isEmpty {
+                return .succeeded
+            }
+
+            // Execute tool calls (with approval checks) and append tool result messages
+            let records = self.makeToolCallRecords(from: completedToolCalls)
+            for (tcIdx, record) in records.enumerated() {
+                if Task.isCancelled { return .failed }
+
+                let decision = await self.obtainApproval(for: record)
+                if Task.isCancelled { return .failed }
+
+                if decision == .alwaysAllow {
+                    let key = AppSettings.toolPermissionKey(serverName: record.serverName, toolName: record.toolName)
+                    self.settings.alwaysAllowedTools.insert(key)
+                    self.saveSettings()
+                }
+
+                if decision == .deny {
+                    let denialText = "Tool call denied by user."
+                    self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
+                        tc.status = .denied
+                        tc.resultText = denialText
+                        tc.isError = true
+                    }
+                    self.appendMessage(
+                        ChatMessage(
+                            role: .tool,
+                            content: denialText,
+                            toolCallID: record.id,
+                            toolName: record.qualifiedName
+                        ),
+                        to: conversationID
+                    )
+                    continue
+                }
+
+                self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
+                    tc.status = .running
+                }
+
+                let start = Date()
+                do {
+                    let result = try await self.mcpManager.callTool(
+                        serverName: record.serverName,
+                        toolName: record.toolName,
+                        argumentsJSON: record.argumentsJSON
+                    )
+                    let elapsed = Date().timeIntervalSince(start) * 1000.0
+                    self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
+                        tc.status = result.isError ? .failed : .completed
+                        tc.resultText = result.text
+                        tc.isError = result.isError
+                        tc.durationMs = elapsed
+                    }
+                    self.appendMessage(
+                        ChatMessage(
+                            role: .tool,
+                            content: result.text.isEmpty ? "(empty tool result)" : result.text,
+                            toolCallID: record.id,
+                            toolName: record.qualifiedName
+                        ),
+                        to: conversationID
+                    )
+                } catch {
+                    let elapsed = Date().timeIntervalSince(start) * 1000.0
+                    let errText = "Error executing tool: \(error.localizedDescription)"
+                    self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
+                        tc.status = .failed
+                        tc.resultText = errText
+                        tc.isError = true
+                        tc.durationMs = elapsed
+                    }
+                    self.appendMessage(
+                        ChatMessage(
+                            role: .tool,
+                            content: errText,
+                            toolCallID: record.id,
+                            toolName: record.qualifiedName
+                        ),
+                        to: conversationID
+                    )
+                }
+            }
+
+            self.persistConversation(id: conversationID)
+        }
+        return .succeeded
+    }
+
+    public static func isFailoverEligibleError(_ error: Error) -> Bool {
+        if error is CancellationError { return false }
+        if let llmErr = error as? LLMClientError {
+            switch llmErr {
+            case .cancelled:
+                return false
+            case .localNetworkBlocked:
+                return true
+            case .httpError(let code, _):
+                return code == 408 || code == 429 || (500...599).contains(code)
+            case .invalidURL, .decodingError:
+                return true
+            }
+        }
+        if let onDeviceErr = error as? OnDeviceModelError {
+            switch onDeviceErr {
+            case .cancelled: return false
+            case .unsupportedOS, .unavailable: return true
+            }
+        }
+        let nsErr = error as NSError
+        if nsErr.domain == NSURLErrorDomain {
+            return nsErr.code != NSURLErrorCancelled
+        }
+        return true
+    }
+
     private func runOnDeviceFoundationModelTurn(
         conversationID: UUID,
-        generation: GenerationParameters
-    ) async {
-        guard let conv = self.conversation(by: conversationID) else { return }
+        generation: GenerationParameters,
+        isFailoverAttempt: Bool,
+        suppressErrorIfFailoverEligible: Bool
+    ) async -> ProviderRunOutcome {
+        guard let conv = self.conversation(by: conversationID) else { return .failed }
         let tools = self.mcpManager.activeTools(excluding: conv.disabledMCPServers)
         let historyForRequest = conv.messages
 
+        let displayModel = isFailoverAttempt
+            ? "\(OnDeviceFoundationModelClient.modelDisplayName) (Failover)"
+            : OnDeviceFoundationModelClient.modelDisplayName
         let assistantMsg = ChatMessage(
             role: .assistant,
             content: "",
             reasoning: "",
-            modelUsed: OnDeviceFoundationModelClient.modelDisplayName
+            modelUsed: displayModel
         )
         let assistantMsgID = assistantMsg.id
         self.appendMessage(assistantMsg, to: conversationID)
 
+        var receivedAnyOutput = false
         let stream = OnDeviceFoundationModelClient.streamChat(
             systemPrompt: conv.systemPrompt,
             messages: historyForRequest,
@@ -840,6 +1084,7 @@ public final class AppState {
                 if Task.isCancelled { break }
                 switch event {
                 case .contentDelta(let delta):
+                    receivedAnyOutput = true
                     self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
                         msg.content += delta
                     }
@@ -849,17 +1094,29 @@ public final class AppState {
                     }
                 }
             }
+            self.persistConversation(id: conversationID)
+            return .succeeded
         } catch is CancellationError {
-            // Stopped by user
+            self.persistConversation(id: conversationID)
+            return .failed
         } catch let err as OnDeviceModelError where err.errorDescription == OnDeviceModelError.cancelled.errorDescription {
-            // Stopped by user
+            self.persistConversation(id: conversationID)
+            return .failed
         } catch {
+            if !receivedAnyOutput && suppressErrorIfFailoverEligible && Self.isFailoverEligibleError(error) {
+                return .failoverEligible(reason: error.localizedDescription, messageID: assistantMsgID)
+            }
             self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
                 msg.errorMessage = error.localizedDescription
             }
+            self.persistConversation(id: conversationID)
+            return .failed
         }
+    }
 
-        self.persistConversation(id: conversationID)
+    private func removeMessage(id: UUID, in conversationID: UUID) {
+        guard let cIdx = conversations.firstIndex(where: { $0.id == conversationID }) else { return }
+        conversations[cIdx].messages.removeAll { $0.id == id }
     }
 
     private func executeOnDeviceMCPToolCall(

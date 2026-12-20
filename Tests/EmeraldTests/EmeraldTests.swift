@@ -27,6 +27,109 @@ struct EmeraldTests {
             EndpointURLNormalizer.statusAPIURL(baseURL: "http://192.168.0.59:8080/status")?.absoluteString
             == "http://192.168.0.59:8080/v1/status"
         )
+        #expect(
+            EndpointURLNormalizer.chatCompletionsURL(baseURL: "https://generativelanguage.googleapis.com/v1beta/openai")?.absoluteString
+            == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        )
+        #expect(
+            EndpointURLNormalizer.chatCompletionsURL(baseURL: "https://openrouter.ai/api/v1")?.absoluteString
+            == "https://openrouter.ai/api/v1/chat/completions"
+        )
+        #expect(
+            EndpointURLNormalizer.anthropicMessagesURL(baseURL: "https://api.anthropic.com")?.absoluteString
+            == "https://api.anthropic.com/v1/messages"
+        )
+    }
+
+    @Test("Anthropic SSE accumulator parses thinking, text, tool_use deltas, and usage")
+    func anthropicSSEAccumulator() {
+        var acc = AnthropicSSEAccumulator()
+        var reasoning = ""
+        var content = ""
+        var finishedCalls: [StreamedToolCall] = []
+        var metrics: MessageMetrics?
+
+        let lines = [
+            "event: message_start",
+            "data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":120,\"cache_read_input_tokens\":80}}}",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"thinking\",\"thinking\":\"\"}}",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"thinking_delta\",\"thinking\":\"Checking pot...\"}}",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":1,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":1,\"delta\":{\"type\":\"text_delta\",\"text\":\"Let me check.\"}}",
+            "event: content_block_start",
+            "data: {\"type\":\"content_block_start\",\"index\":2,\"content_block\":{\"type\":\"tool_use\",\"id\":\"toolu_01\",\"name\":\"starling-banking__get_pot_forecast\"}}",
+            "event: content_block_delta",
+            "data: {\"type\":\"content_block_delta\",\"index\":2,\"delta\":{\"type\":\"input_json_delta\",\"partial_json\":\"{\\\"forceRefresh\\\":true}\"}}",
+            "event: message_delta",
+            "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"tool_use\"},\"usage\":{\"output_tokens\":45}}",
+            "event: message_stop",
+            "data: {\"type\":\"message_stop\"}"
+        ]
+
+        for line in lines {
+            for ev in acc.processSSELine(line) {
+                switch ev {
+                case .reasoningDelta(let d): reasoning += d
+                case .contentDelta(let d): content += d
+                case .metricsUpdated(let m): metrics = m
+                case .finished(_, let tcs, let m):
+                    finishedCalls = tcs
+                    if let m { metrics = m }
+                default: break
+                }
+            }
+        }
+
+        #expect(reasoning == "Checking pot...")
+        #expect(content == "Let me check.")
+        #expect(finishedCalls.count == 1)
+        #expect(finishedCalls[0].id == "toolu_01")
+        #expect(finishedCalls[0].name == "starling-banking__get_pot_forecast")
+        #expect(finishedCalls[0].arguments == "{\"forceRefresh\":true}")
+        #expect(metrics?.promptTokens == 120)
+        #expect(metrics?.cachedTokens == 80)
+        #expect(metrics?.completionTokens == 45)
+    }
+
+    @Test("Per-bot routing resolves pinned primary and failover profiles cleanly")
+    @MainActor
+    func perBotRoutingAndFailoverPolicy() {
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("emerald-qos-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+
+        let state = AppState(store: PersistenceStore(baseDirectory: tmp))
+        let anthropic = EndpointProfile.presetAnthropic()
+        state.settings.endpointProfiles.append(anthropic)
+
+        let urgentBot = BotConfig(
+            kind: .custom,
+            name: "Urgent Ops",
+            subtitle: "High QoS",
+            iconName: "bolt.fill",
+            systemPrompt: "Respond fast.",
+            preferredProfileID: anthropic.id,
+            preferredModelOverride: "claude-sonnet-4-6",
+            fallbackProfileID: EndpointProfile.defaultMinillmID,
+            failoverTimeoutSeconds: 8.0
+        )
+        state.settings.bots.append(urgentBot)
+        state.selectBot(id: urgentBot.id)
+
+        let conv = state.selectedConversation
+        #expect(state.effectiveProfile(for: conv).id == anthropic.id)
+        #expect(state.effectiveModel(for: conv) == "claude-sonnet-4-6")
+        #expect(state.fallbackProfile(for: conv)?.id == EndpointProfile.defaultMinillmID)
+
+        #expect(AppState.isFailoverEligibleError(LLMClientError.httpError(statusCode: 503, body: "Overloaded")) == true)
+        #expect(AppState.isFailoverEligibleError(LLMClientError.httpError(statusCode: 429, body: "Rate limit")) == true)
+        #expect(AppState.isFailoverEligibleError(LLMClientError.localNetworkBlocked(host: "192.168.0.59")) == true)
+        #expect(AppState.isFailoverEligibleError(LLMClientError.cancelled) == false)
+        #expect(AppState.isFailoverEligibleError(CancellationError()) == false)
     }
 
     @Test("SSE parser extracts minillm reasoning_content, content, usage, and timings")

@@ -113,22 +113,30 @@ private struct EndpointAndModelPicker: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        let activeProfile = appState.settings.activeProfile
+        let activeProfile = appState.effectiveProfile(for: appState.selectedConversation)
+        let fallback = appState.fallbackProfile(for: appState.selectedConversation)
         let currentModel = appState.effectiveModel(for: appState.selectedConversation)
+        let isBotPinned = appState.activeBot.preferredProfileID != nil
 
         Menu {
-            Section("Endpoint Profiles") {
+            Section(isBotPinned ? "\(appState.activeBot.name) Primary Endpoint" : "Endpoint Profiles") {
                 ForEach(appState.settings.endpointProfiles) { profile in
                     Button {
                         appState.selectActiveProfile(id: profile.id)
                     } label: {
                         HStack {
-                            Text(profile.name)
+                            Text("\(profile.name) (\(profile.providerKind.shortBadge))")
                             if profile.id == activeProfile.id {
                                 Image(systemName: "checkmark")
                             }
                         }
                     }
+                }
+            }
+
+            if let fallback {
+                Section("Failover Backup") {
+                    Label("Auto-failover → \(fallback.name)", systemImage: "arrow.triangle.branch")
                 }
             }
 
@@ -158,20 +166,26 @@ private struct EndpointAndModelPicker: View {
                 }
             } label: {
                 Label(
-                    activeProfile.isOnDevice ? "Check On-Device Model Availability" : "Refresh Models from /v1/models",
+                    activeProfile.isOnDevice ? "Check On-Device Model Availability" : "Refresh Models",
                     systemImage: "arrow.clockwise"
                 )
             }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: activeProfile.isOnDevice ? "sparkles" : "cpu")
+                Image(systemName: profileIcon(for: activeProfile))
                     .font(.caption)
                     .foregroundStyle(Color.emeraldAccent)
                 Text(activeProfile.isOnDevice ? "Apple On-Device" : currentModel.replacingOccurrences(of: ".gguf", with: ""))
                     .font(.callout.weight(.medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .frame(maxWidth: 260)
+                    .frame(maxWidth: 240)
+                if fallback != nil {
+                    Image(systemName: "shield.lefthalf.filled")
+                        .font(.caption2)
+                        .foregroundStyle(Color.emeraldAccent)
+                        .help("Automatic failover enabled")
+                }
                 Image(systemName: "chevron.down")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -183,5 +197,13 @@ private struct EndpointAndModelPicker: View {
         }
         .menuStyle(.borderlessButton)
         .fixedSize()
+    }
+
+    private func profileIcon(for profile: EndpointProfile) -> String {
+        switch profile.providerKind {
+        case .appleFoundationModel: return "sparkles"
+        case .anthropic: return "bolt.fill"
+        case .openAICompatible: return profile.pollMinillmStatus ? "cpu" : "cloud.fill"
+        }
     }
 }
