@@ -107,20 +107,43 @@ struct SidebarView: View {
 
             Divider()
 
-            // Bottom bar: MCP summary + Settings shortcut
+            // Bottom bar: Schedules shortcut + MCP summary + Settings shortcut
             HStack(spacing: 8) {
-                let connected = appState.mcpManager.connectedServerCount
-                let total = appState.mcpManager.servers.count
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(connected > 0 ? Color.emeraldAccent : Color.secondary.opacity(0.4))
-                        .frame(width: 7, height: 7)
-                    Text(total == 0 ? "MCP: None" : "MCP: \(connected)/\(total)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                Button {
+                    appState.showSchedulesSheet = true
+                } label: {
+                    HStack(spacing: 5) {
+                        if !appState.runningScheduledTaskIDs.isEmpty {
+                            ProgressView()
+                                .controlSize(.mini)
+                        } else {
+                            Image(systemName: "clock.badge.checkmark")
+                                .font(.caption)
+                                .foregroundStyle(appState.enabledScheduledTaskCount > 0 ? Color.emeraldAccent : .secondary)
+                        }
+                        Text(appState.enabledScheduledTaskCount == 0
+                             ? "Schedules"
+                             : "Schedules (\(appState.enabledScheduledTaskCount))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+                .buttonStyle(.borderless)
+                .help("Scheduled Tasks (⌘T)")
 
                 Spacer()
+
+                let connected = appState.mcpManager.connectedServerCount
+                let total = appState.mcpManager.servers.count
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(connected > 0 ? Color.emeraldAccent : Color.secondary.opacity(0.4))
+                        .frame(width: 6, height: 6)
+                    Text(total == 0 ? "MCP" : "\(connected)/\(total)")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .help(total == 0 ? "No MCP servers connected" : "\(connected) of \(total) MCP servers connected")
 
                 SettingsLink {
                     Image(systemName: "gearshape")

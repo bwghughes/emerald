@@ -1,6 +1,7 @@
 import Foundation
 @_exported import EmeraldLLM
 @_exported import EmeraldMCP
+@_exported import EmeraldScheduler
 @_exported import EmeraldUI
 @_exported import GmailEngine
 

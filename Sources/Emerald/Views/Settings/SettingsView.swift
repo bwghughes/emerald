@@ -17,6 +17,11 @@ struct SettingsView: View {
                     Label("Email (Gmail)", systemImage: "envelope.badge.fill")
                 }
 
+            SchedulesSettingsView()
+                .tabItem {
+                    Label("Schedules", systemImage: "clock.badge.checkmark")
+                }
+
             EndpointsSettingsView()
                 .tabItem {
                     Label("Models & Endpoints", systemImage: "server.rack")

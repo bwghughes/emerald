@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "EmeraldMCP", targets: ["EmeraldMCP"]),
         .library(name: "EmeraldLLM", targets: ["EmeraldLLM"]),
         .library(name: "EmeraldUI", targets: ["EmeraldUI"]),
+        .library(name: "EmeraldScheduler", targets: ["EmeraldScheduler"]),
         .library(name: "StarlingPotEngine", targets: ["StarlingPotEngine"]),
         .library(name: "GmailEngine", targets: ["GmailEngine"]),
         // App orchestration layer & executables
@@ -47,6 +48,13 @@ let package = Package(
             ]
         ),
         .target(
+            name: "EmeraldScheduler",
+            path: "Sources/EmeraldScheduler",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
             name: "StarlingPotEngine",
             path: "Sources/StarlingPotEngine",
             swiftSettings: [
@@ -66,6 +74,7 @@ let package = Package(
                 "EmeraldMCP",
                 "EmeraldLLM",
                 "EmeraldUI",
+                "EmeraldScheduler",
                 "GmailEngine"
             ],
             path: "Sources/EmeraldCore",
@@ -115,6 +124,7 @@ let package = Package(
                 "EmeraldMCP",
                 "EmeraldLLM",
                 "EmeraldUI",
+                "EmeraldScheduler",
                 "EmeraldCore",
                 "StarlingPotEngine",
                 "GmailEngine"

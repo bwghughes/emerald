@@ -11,6 +11,55 @@ struct GmailSettingsView: View {
         HSplitView {
             // Left: Configured Gmail accounts (Personal & Google Workspace)
             VStack(spacing: 0) {
+                // Header with prominent multi-account summary & Add Account button
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("Gmail Accounts")
+                            .font(.headline)
+                        Spacer()
+                        Menu {
+                            Button {
+                                addAccount(type: .personal)
+                            } label: {
+                                Label("Personal Gmail (@gmail.com)", systemImage: "person.crop.circle")
+                            }
+                            Button {
+                                addAccount(type: .workspace)
+                            } label: {
+                                Label("Google Workspace Account", systemImage: "building.2.crop.circle")
+                            }
+                            let reusable = appState.settings.gmailAccounts.filter { !$0.oauthClientID.isEmpty }
+                            if !reusable.isEmpty {
+                                Divider()
+                                ForEach(reusable) { source in
+                                    Button {
+                                        addAccountReusingOAuth(from: source)
+                                    } label: {
+                                        Label("Add Another (Reuse '\(source.label)' OAuth)", systemImage: "doc.on.doc")
+                                    }
+                                }
+                            }
+                        } label: {
+                            Label("Add", systemImage: "plus")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .menuStyle(.borderedButton)
+                        .controlSize(.small)
+                        .help("Add another Personal or Google Workspace Gmail account")
+                    }
+
+                    let authCount = appState.settings.gmailAccounts.filter { $0.isEnabled && appState.hasGmailAuthorization(for: $0.id) }.count
+                    let wsCount = appState.settings.gmailAccounts.filter { $0.accountType == .workspace }.count
+                    let personalCount = appState.settings.gmailAccounts.filter { $0.accountType == .personal }.count
+                    Text("\(authCount)/\(appState.settings.gmailAccounts.count) signed in · \(wsCount) Workspace, \(personalCount) Personal")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+
+                Divider()
+
                 List(selection: $selectedAccountID) {
                     ForEach(appState.settings.gmailAccounts) { account in
                         HStack(spacing: 8) {
@@ -98,8 +147,13 @@ struct GmailSettingsView: View {
 
             // Right: Account detail editor or empty welcome
             if let account = selectedAccount {
-                GmailAccountDetailView(account: account)
-                    .id(account.id)
+                GmailAccountDetailView(
+                    account: account,
+                    onAddAnotherReusingOAuth: { source in
+                        addAccountReusingOAuth(from: source)
+                    }
+                )
+                .id(account.id)
             } else {
                 VStack(spacing: 14) {
                     Image(systemName: "envelope.badge.shield.half.filled")
@@ -169,6 +223,26 @@ struct GmailSettingsView: View {
             selectedAccountID = newAccount.id
         }
     }
+
+    private func addAccountReusingOAuth(from source: GmailAccountConfig) {
+        let count = appState.settings.gmailAccounts.count + 1
+        let newAccount = GmailAccountConfig(
+            label: "Account \(count)",
+            accountType: source.accountType,
+            hostedDomain: source.accountType == .workspace ? source.hostedDomain : "",
+            oauthClientID: source.oauthClientID,
+            accessMode: source.accessMode,
+            isEnabled: true
+        )
+        let existingSecret = appState.readGmailCredentials(for: source.id)?.clientSecret
+        Task {
+            await appState.upsertGmailAccount(
+                newAccount,
+                clientSecret: (existingSecret?.isEmpty == false) ? existingSecret : nil
+            )
+            selectedAccountID = newAccount.id
+        }
+    }
 }
 
 // MARK: - Gmail Account Editor
@@ -176,6 +250,7 @@ struct GmailSettingsView: View {
 private struct GmailAccountDetailView: View {
     @Environment(AppState.self) private var appState
     let account: GmailAccountConfig
+    let onAddAnotherReusingOAuth: (GmailAccountConfig) -> Void
 
     @State private var label: String
     @State private var emailAddress: String
@@ -193,8 +268,9 @@ private struct GmailAccountDetailView: View {
     @State private var testSucceeded: Bool?
     @State private var showSetupGuide: Bool = false
 
-    init(account: GmailAccountConfig) {
+    init(account: GmailAccountConfig, onAddAnotherReusingOAuth: @escaping (GmailAccountConfig) -> Void) {
         self.account = account
+        self.onAddAnotherReusingOAuth = onAddAnotherReusingOAuth
         _label = State(initialValue: account.label)
         _emailAddress = State(initialValue: account.emailAddress)
         _accountType = State(initialValue: account.accountType)
@@ -235,6 +311,9 @@ private struct GmailAccountDetailView: View {
                 }
 
                 Toggle("Account Enabled", isOn: $isEnabled)
+                    .onChange(of: isEnabled) { _, _ in saveAccount() }
+                    .onChange(of: accessMode) { _, _ in saveAccount() }
+                    .onChange(of: accountType) { _, _ in saveAccount() }
 
                 if accountType == .workspace {
                     Text("Tip: For Google Workspace, creating an Internal Desktop OAuth Client in your Workspace Google Cloud project avoids 7-day token expiry and Google verification.")
@@ -347,6 +426,22 @@ private struct GmailAccountDetailView: View {
                         }
                     }
                     .disabled(!isAuthorized || isTesting)
+                }
+
+                if !oauthClientID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button {
+                        let current = buildUpdatedAccount()
+                        let secret = clientSecretDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+                        Task {
+                            await appState.upsertGmailAccount(current, clientSecret: secret.isEmpty ? nil : secret)
+                            clientSecretDraft = ""
+                            onAddAnotherReusingOAuth(current)
+                        }
+                    } label: {
+                        Label("Add Another Gmail Account (Reuse This OAuth Client)", systemImage: "plus.circle")
+                            .font(.caption)
+                    }
+                    .buttonStyle(.link)
                 }
 
                 if let fb = feedbackMessage {

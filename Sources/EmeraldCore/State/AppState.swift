@@ -11,6 +11,7 @@ public enum ToolApprovalDecision: Sendable {
 @Observable
 public final class AppState {
     public let store: PersistenceStore
+    public let schedulerStore: FileScheduledTaskStore
     public let router: LLMRouter
     public let mcpManager: MCPManager
 
@@ -41,18 +42,27 @@ public final class AppState {
     public var isAuthorizingGmailAccountID: UUID?
     public var failoverBannerMessage: String?
 
+    // Scheduled Tasks state
+    public var scheduledTasks: [ScheduledTask] = []
+    public var scheduledTaskRuns: [ScheduledTaskRun] = []
+    public var runningScheduledTaskIDs: Set<UUID> = []
+    public var showSchedulesSheet: Bool = false
+
     private var generationTask: Task<Void, Never>?
     private var telemetryTask: Task<Void, Never>?
+    internal var schedulerTickerTask: Task<Void, Never>?
     private var approvalContinuations: [String: CheckedContinuation<ToolApprovalDecision, Never>] = [:]
 
     public init(store: PersistenceStore = PersistenceStore(), router: LLMRouter = LLMRouter()) {
         self.store = store
+        self.schedulerStore = FileScheduledTaskStore(directory: store.baseDirectory)
         self.router = router
         self.mcpManager = MCPManager(store: store)
         self.settings = store.loadSettings()
         self.conversations = store.loadConversations()
         migratePlaintextEndpointKeysToKeychain()
         refreshKeychainTokenFlags()
+        initializeSchedulerState()
 
         if let first = conversationsForBot(settings.activeBot).first {
             self.selectedConversationID = first.id
@@ -68,6 +78,7 @@ public final class AppState {
 
     public func startBackgroundServices() {
         startTelemetryPolling()
+        startSchedulerLoop()
         Task {
             await refreshModelsForActiveProfile(silent: true)
             await syncManagedBotMCPServers()
@@ -78,6 +89,7 @@ public final class AppState {
     public func shutdown() async {
         stopGeneration()
         telemetryTask?.cancel()
+        schedulerTickerTask?.cancel()
         await mcpManager.disconnectAll()
     }
 
@@ -1525,5 +1537,35 @@ public final class AppState {
     private func persistConversation(id: UUID) {
         guard let idx = conversations.firstIndex(where: { $0.id == id }) else { return }
         persistConversation(at: idx)
+    }
+
+    // Internal bridges for ScheduledTaskRunner extension
+    internal func makeToolCallRecordsPublic(from streamed: [StreamedToolCall]) -> [ToolCallRecord] {
+        makeToolCallRecords(from: streamed)
+    }
+
+    internal func appendMessageToConversation(_ msg: ChatMessage, conversationID: UUID) {
+        appendMessage(msg, to: conversationID)
+    }
+
+    internal func mutateMessageByID(_ id: UUID, in conversationID: UUID, _ mutate: (inout ChatMessage) -> Void) {
+        mutateMessage(id: id, in: conversationID, mutate)
+    }
+
+    internal func updateToolCallByID(
+        at tcIndex: Int,
+        in messageID: UUID,
+        conversationID: UUID,
+        _ mutate: (inout ToolCallRecord) -> Void
+    ) {
+        updateToolCall(at: tcIndex, in: messageID, conversationID: conversationID, mutate)
+    }
+
+    internal func removeMessageByID(_ id: UUID, in conversationID: UUID) {
+        removeMessage(id: id, in: conversationID)
+    }
+
+    internal func persistConversationByID(_ id: UUID) {
+        persistConversation(id: id)
     }
 }

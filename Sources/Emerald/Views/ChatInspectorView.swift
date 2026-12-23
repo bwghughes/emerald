@@ -133,6 +133,56 @@ struct ChatInspectorView: View {
 
                     Divider()
 
+                    // Active Gmail Accounts for This Bot
+                    VStack(alignment: .leading, spacing: 8) {
+                        let activeBot = appState.bot(for: conv)
+                        let accounts = appState.authorizedGmailAccounts(for: activeBot)
+                        HStack {
+                            Text("Gmail Accounts (This Bot)")
+                                .font(.headline)
+                            Spacer()
+                            Button("Configure") {
+                                appState.botSettingsSheetTargetID = activeBot.id
+                            }
+                            .font(.caption)
+                            .buttonStyle(.borderless)
+                        }
+
+                        if !activeBot.gmailAccess.enabled {
+                            Text("Gmail access is disabled for '\(activeBot.name)'. Enable it in Bot Settings.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else if accounts.isEmpty {
+                            Text("No Gmail accounts signed in yet. Add Personal or Workspace accounts in Settings → Email (Gmail).")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            ForEach(accounts) { acct in
+                                HStack(spacing: 6) {
+                                    Image(systemName: acct.accountType.iconName)
+                                        .font(.caption)
+                                        .foregroundStyle(Color.emeraldAccent)
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(acct.label)
+                                            .font(.callout.weight(.medium))
+                                        Text(acct.emailAddress)
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Text(acct.accountType.badgeText)
+                                        .font(.caption2)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Text(activeBot.gmailAccess.allowWriteTools ? "Bot permission: Read & Draft/Write" : "Bot permission: Read-Only")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Divider()
+
                     // Per-Chat MCP Server Toggles
                     VStack(alignment: .leading, spacing: 8) {
                         Text("MCP Servers for This Chat")

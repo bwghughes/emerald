@@ -24,6 +24,9 @@
 		B57A4F1B14505468A39FCCF8 /* MarkdownRendererView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F35E769D55DFF2FB703B553 /* MarkdownRendererView.swift */; };
 		9806A87794CED5A38F0409E1 /* NativeListCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA87AA91FB8A1C74EAFC5C58 /* NativeListCardView.swift */; };
 		F92F93C972C5491ABAB8C413 /* NativeTableCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B4C88895FADAC361095AA84 /* NativeTableCardView.swift */; };
+		628BC6B85DF7AEA23F66489F /* ScheduleCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 692B8AF310F5D99E8A649FE9 /* ScheduleCalculator.swift */; };
+		AE456E35EEDD73DF2B6310B4 /* ScheduledTaskModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03BAD26D174D7B5E579E797C /* ScheduledTaskModels.swift */; };
+		E7944CDC585F92EDB9E0515F /* ScheduledTaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40D2EAE4F4C5435768E2C5CC /* ScheduledTaskStore.swift */; };
 		006978BC0D8FB38ECCC3AF56 /* BankHolidays.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DFB6CD8FC5B307B2F78C479 /* BankHolidays.swift */; };
 		DBF58B03C64F82A361B9F9FA /* BillRulesStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 565A15FEAD4414DB6CD30681 /* BillRulesStore.swift */; };
 		5390AC05C3406638606473A8 /* PotEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF3E9797C5539FF19CCBE8B8 /* PotEngine.swift */; };
@@ -36,6 +39,7 @@
 		5A1D5CA63299EBA3CF1A9967 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */; };
 		A6F223FE12C7E83A553E6EA4 /* BotModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4324292E85EF11808755F3 /* BotModels.swift */; };
 		EF854DCDA5C6CFF84A1FD309 /* PersistenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */; };
+		4B31EEFB26B47954AA55FDE8 /* ScheduledTaskRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06DC6FC97D4F1FE55BBC1BCC /* ScheduledTaskRunner.swift */; };
 		D728475A00E25A8F9F5C2720 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7690456197B95A0609E99A71 /* AppState.swift */; };
 		6030CF374EB7E7AD3C7C8B08 /* StarlingGenerableTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EC1DB9E0C780EB2B2029C11 /* StarlingGenerableTools.swift */; };
 		CE627D5FEF3ECC95444314D0 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C6F8611351531BC15D4214B /* main.swift */; };
@@ -53,10 +57,12 @@
 		3027FCFD6D7CD58182D9999B /* GmailSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 63B2C8B37997057D5F3320D0 /* GmailSettingsView.swift */; };
 		57D6879FD095C046ADAE7F49 /* MCPSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B92EB1D2E21C90BF0A53F4F5 /* MCPSettingsView.swift */; };
 		A252F924BB550DC5F120F944 /* PromptsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E214CE3901CD29682EBD36D /* PromptsSettingsView.swift */; };
+		EA5E19B5CE59986BB43F39B5 /* SchedulesSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15E6A69A364FD37C260ED394 /* SchedulesSettingsView.swift */; };
 		E56FF4C944A48EC4DEF376B5 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AF2725B281560AF9BB33FDC /* SettingsView.swift */; };
 		CBA6B2714EB85C3E202C26D6 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E7ACD6A5FD48D4416227811 /* SidebarView.swift */; };
 		8D6BCE3A34DE52B0E325BC19 /* EmeraldTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B014736E1104F9C660A28CD /* EmeraldTests.swift */; };
 		1CA2F7F02E07637E031C6E34 /* GmailMCPTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 324F69BDFA7B2904DA73DA29 /* GmailMCPTests.swift */; };
+		CE6EBC683CD00F5C62CFBCE6 /* SchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 258D96762218D3FD542F3115 /* SchedulerTests.swift */; };
 		6A864522085B33A5DB9BCBFE /* StarlingPotEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F4A347F948BDFC1D4F65DAC /* StarlingPotEngineTests.swift */; };
 		44B26FF4711F4C46403EE8E9 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = E29A60A876DAE39A10138064 /* AppIcon.icns */; };
 		BAD81416B3CE08BF614BAB2C /* MCP in Frameworks */ = {isa = PBXBuildFile; productRef = 55D0304007233FD929407555 /* MCP */; };
@@ -65,10 +71,12 @@
 		093852A348E27EF86E3930F2 /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
 		BCD7812EB8211D6622371E8A /* libEmeraldLLM.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C49A565DA794935BD19738 /* libEmeraldLLM.a */; };
 		8230796E43C409005E0CD3BA /* libEmeraldUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */; };
+		0E5BED4BEA1C8A3CD1566C69 /* libEmeraldScheduler.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 95DAD6DC8E507E54C96B6F6A /* libEmeraldScheduler.a */; };
 		1AC304A6369DF0D85623B71A /* libGmailEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 399749FCC85475DB2D70321A /* libGmailEngine.a */; };
 		FC804A7B6259DF569583732E /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
 		32A8CFAAF73651B3243C4FDB /* libEmeraldLLM.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C49A565DA794935BD19738 /* libEmeraldLLM.a */; };
 		6EE4ACBFE2D04FCE6A483CAF /* libEmeraldUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */; };
+		E5192D147748087D08B79C51 /* libEmeraldScheduler.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 95DAD6DC8E507E54C96B6F6A /* libEmeraldScheduler.a */; };
 		AC628D7A12F288217ED720DD /* libGmailEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 399749FCC85475DB2D70321A /* libGmailEngine.a */; };
 		58017AA467FB337C7832FE72 /* libEmeraldCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */; };
 		D1128BC02BBE3838A7AC170B /* libStarlingPotEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */; };
@@ -76,6 +84,7 @@
 		1AACC671ADAD9D413BEE7A95 /* libEmeraldMCP.a in Frameworks */ = {isa = PBXBuildFile; fileRef = D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */; };
 		04274CDF9B2D9E8ACC96D05D /* libEmeraldLLM.a in Frameworks */ = {isa = PBXBuildFile; fileRef = B2C49A565DA794935BD19738 /* libEmeraldLLM.a */; };
 		C7795AD731132DCB0AD10F5E /* libEmeraldUI.a in Frameworks */ = {isa = PBXBuildFile; fileRef = FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */; };
+		89012465E60EE22F954D4D67 /* libEmeraldScheduler.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 95DAD6DC8E507E54C96B6F6A /* libEmeraldScheduler.a */; };
 		FD9B239C6CBD1F21773374DF /* libEmeraldCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */; };
 		7700E9CE003B364A0BD67C83 /* libStarlingPotEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */; };
 		704D10BE21B0DB74E9E06998 /* libGmailEngine.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 399749FCC85475DB2D70321A /* libGmailEngine.a */; };
@@ -111,6 +120,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 8B9F38AE1CD5D445CC7206EA;
 			remoteInfo = EmeraldUI;
+		};
+		20C6F3638C77C8B049E3912F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AB5CB783780B1663F3DE513F;
+			remoteInfo = EmeraldScheduler;
 		};
 		6004ECFDE8BA22423DF68D47 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -153,6 +169,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 8B9F38AE1CD5D445CC7206EA;
 			remoteInfo = EmeraldUI;
+		};
+		EFEC9F984BB1A58DC9761A47 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AB5CB783780B1663F3DE513F;
+			remoteInfo = EmeraldScheduler;
 		};
 		45080C907330549086449054 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -202,6 +225,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 8B9F38AE1CD5D445CC7206EA;
 			remoteInfo = EmeraldUI;
+		};
+		88C8AC043DB27B4744906E23 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8AB1693D75CFAF98FF14B798 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = AB5CB783780B1663F3DE513F;
+			remoteInfo = EmeraldScheduler;
 		};
 		20CF80DC2FB5CE3055EAE34B /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -273,6 +303,9 @@
 		5F35E769D55DFF2FB703B553 /* MarkdownRendererView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MarkdownRendererView.swift"; path = "Sources/EmeraldUI/MarkdownRendererView.swift"; sourceTree = SOURCE_ROOT; };
 		EA87AA91FB8A1C74EAFC5C58 /* NativeListCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NativeListCardView.swift"; path = "Sources/EmeraldUI/NativeListCardView.swift"; sourceTree = SOURCE_ROOT; };
 		0B4C88895FADAC361095AA84 /* NativeTableCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "NativeTableCardView.swift"; path = "Sources/EmeraldUI/NativeTableCardView.swift"; sourceTree = SOURCE_ROOT; };
+		692B8AF310F5D99E8A649FE9 /* ScheduleCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ScheduleCalculator.swift"; path = "Sources/EmeraldScheduler/ScheduleCalculator.swift"; sourceTree = SOURCE_ROOT; };
+		03BAD26D174D7B5E579E797C /* ScheduledTaskModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ScheduledTaskModels.swift"; path = "Sources/EmeraldScheduler/ScheduledTaskModels.swift"; sourceTree = SOURCE_ROOT; };
+		40D2EAE4F4C5435768E2C5CC /* ScheduledTaskStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ScheduledTaskStore.swift"; path = "Sources/EmeraldScheduler/ScheduledTaskStore.swift"; sourceTree = SOURCE_ROOT; };
 		9DFB6CD8FC5B307B2F78C479 /* BankHolidays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BankHolidays.swift"; path = "Sources/StarlingPotEngine/BankHolidays.swift"; sourceTree = SOURCE_ROOT; };
 		565A15FEAD4414DB6CD30681 /* BillRulesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BillRulesStore.swift"; path = "Sources/StarlingPotEngine/BillRulesStore.swift"; sourceTree = SOURCE_ROOT; };
 		FF3E9797C5539FF19CCBE8B8 /* PotEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PotEngine.swift"; path = "Sources/StarlingPotEngine/PotEngine.swift"; sourceTree = SOURCE_ROOT; };
@@ -285,6 +318,7 @@
 		F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppSettings.swift"; path = "Sources/EmeraldCore/Models/AppSettings.swift"; sourceTree = SOURCE_ROOT; };
 		CA4324292E85EF11808755F3 /* BotModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "BotModels.swift"; path = "Sources/EmeraldCore/Models/BotModels.swift"; sourceTree = SOURCE_ROOT; };
 		148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PersistenceStore.swift"; path = "Sources/EmeraldCore/Services/PersistenceStore.swift"; sourceTree = SOURCE_ROOT; };
+		06DC6FC97D4F1FE55BBC1BCC /* ScheduledTaskRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ScheduledTaskRunner.swift"; path = "Sources/EmeraldCore/Services/ScheduledTaskRunner.swift"; sourceTree = SOURCE_ROOT; };
 		7690456197B95A0609E99A71 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppState.swift"; path = "Sources/EmeraldCore/State/AppState.swift"; sourceTree = SOURCE_ROOT; };
 		6EC1DB9E0C780EB2B2029C11 /* StarlingGenerableTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingGenerableTools.swift"; path = "Sources/StarlingMCPServer/StarlingGenerableTools.swift"; sourceTree = SOURCE_ROOT; };
 		3C6F8611351531BC15D4214B /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "main.swift"; path = "Sources/StarlingMCPServer/main.swift"; sourceTree = SOURCE_ROOT; };
@@ -302,16 +336,19 @@
 		63B2C8B37997057D5F3320D0 /* GmailSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailSettingsView.swift"; path = "Sources/Emerald/Views/Settings/GmailSettingsView.swift"; sourceTree = SOURCE_ROOT; };
 		B92EB1D2E21C90BF0A53F4F5 /* MCPSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MCPSettingsView.swift"; path = "Sources/Emerald/Views/Settings/MCPSettingsView.swift"; sourceTree = SOURCE_ROOT; };
 		2E214CE3901CD29682EBD36D /* PromptsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "PromptsSettingsView.swift"; path = "Sources/Emerald/Views/Settings/PromptsSettingsView.swift"; sourceTree = SOURCE_ROOT; };
+		15E6A69A364FD37C260ED394 /* SchedulesSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SchedulesSettingsView.swift"; path = "Sources/Emerald/Views/Settings/SchedulesSettingsView.swift"; sourceTree = SOURCE_ROOT; };
 		7AF2725B281560AF9BB33FDC /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SettingsView.swift"; path = "Sources/Emerald/Views/Settings/SettingsView.swift"; sourceTree = SOURCE_ROOT; };
 		7E7ACD6A5FD48D4416227811 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SidebarView.swift"; path = "Sources/Emerald/Views/SidebarView.swift"; sourceTree = SOURCE_ROOT; };
 		3B014736E1104F9C660A28CD /* EmeraldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EmeraldTests.swift"; path = "Tests/EmeraldTests/EmeraldTests.swift"; sourceTree = SOURCE_ROOT; };
 		324F69BDFA7B2904DA73DA29 /* GmailMCPTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailMCPTests.swift"; path = "Tests/EmeraldTests/GmailMCPTests.swift"; sourceTree = SOURCE_ROOT; };
+		258D96762218D3FD542F3115 /* SchedulerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SchedulerTests.swift"; path = "Tests/EmeraldTests/SchedulerTests.swift"; sourceTree = SOURCE_ROOT; };
 		8F4A347F948BDFC1D4F65DAC /* StarlingPotEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingPotEngineTests.swift"; path = "Tests/EmeraldTests/StarlingPotEngineTests.swift"; sourceTree = SOURCE_ROOT; };
 		7F0954C483FE8E477E3C2902 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Resources/Info.plist; sourceTree = SOURCE_ROOT; };
 		E29A60A876DAE39A10138064 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; name = AppIcon.icns; path = Resources/AppIcon.icns; sourceTree = SOURCE_ROOT; };
 		D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldMCP.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		B2C49A565DA794935BD19738 /* libEmeraldLLM.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldLLM.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldUI.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		95DAD6DC8E507E54C96B6F6A /* libEmeraldScheduler.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldScheduler.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libStarlingPotEngine.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		399749FCC85475DB2D70321A /* libGmailEngine.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libGmailEngine.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */ = {isa = PBXFileReference; explicitFileType = "archive.ar"; includeInIndex = 0; path = libEmeraldCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -344,6 +381,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B5D1AC60176DAB4C22561BBB /* Frameworks (EmeraldScheduler) */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0C13512F522B0CADB1E70DC0 /* Frameworks (StarlingPotEngine) */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -365,6 +409,7 @@
 				093852A348E27EF86E3930F2 /* libEmeraldMCP.a in Frameworks */,
 				BCD7812EB8211D6622371E8A /* libEmeraldLLM.a in Frameworks */,
 				8230796E43C409005E0CD3BA /* libEmeraldUI.a in Frameworks */,
+				0E5BED4BEA1C8A3CD1566C69 /* libEmeraldScheduler.a in Frameworks */,
 				1AC304A6369DF0D85623B71A /* libGmailEngine.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -395,6 +440,7 @@
 				32A8CFAAF73651B3243C4FDB /* libEmeraldLLM.a in Frameworks */,
 				FC804A7B6259DF569583732E /* libEmeraldMCP.a in Frameworks */,
 				6EE4ACBFE2D04FCE6A483CAF /* libEmeraldUI.a in Frameworks */,
+				E5192D147748087D08B79C51 /* libEmeraldScheduler.a in Frameworks */,
 				AC628D7A12F288217ED720DD /* libGmailEngine.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -407,6 +453,7 @@
 				04274CDF9B2D9E8ACC96D05D /* libEmeraldLLM.a in Frameworks */,
 				1AACC671ADAD9D413BEE7A95 /* libEmeraldMCP.a in Frameworks */,
 				C7795AD731132DCB0AD10F5E /* libEmeraldUI.a in Frameworks */,
+				89012465E60EE22F954D4D67 /* libEmeraldScheduler.a in Frameworks */,
 				7700E9CE003B364A0BD67C83 /* libStarlingPotEngine.a in Frameworks */,
 				704D10BE21B0DB74E9E06998 /* libGmailEngine.a in Frameworks */,
 			);
@@ -432,6 +479,7 @@
 				AE33769ABF6B581AFCAB2611 /* EmeraldCore */,
 				083E17F18921E3FD358235E3 /* EmeraldLLM */,
 				663FBE8FBFF341BE19093909 /* EmeraldMCP */,
+				3F7D4EBF59F4754465D7B987 /* EmeraldScheduler */,
 				2225F1FF0DA3D131EBFD9C6A /* EmeraldUI */,
 				65D3733B5DA2ED4D8E749B66 /* GmailEngine */,
 				1A420389DADFEFC895F11185 /* GmailMCPServer */,
@@ -467,6 +515,7 @@
 				16480ABD7439D495C8A58AF1 /* libEmeraldCore.a */,
 				B2C49A565DA794935BD19738 /* libEmeraldLLM.a */,
 				D3CA6138A6F1F076F36E1CA8 /* libEmeraldMCP.a */,
+				95DAD6DC8E507E54C96B6F6A /* libEmeraldScheduler.a */,
 				FAD01B0E08500E0183199EE2 /* libEmeraldUI.a */,
 				399749FCC85475DB2D70321A /* libGmailEngine.a */,
 				83C00113E40580ACF98DA612 /* libStarlingPotEngine.a */,
@@ -513,6 +562,16 @@
 			name = "EmeraldUI";
 			sourceTree = "<group>";
 		};
+		3F7D4EBF59F4754465D7B987 /* EmeraldScheduler */ = {
+			isa = PBXGroup;
+			children = (
+				692B8AF310F5D99E8A649FE9 /* ScheduleCalculator.swift */,
+				03BAD26D174D7B5E579E797C /* ScheduledTaskModels.swift */,
+				40D2EAE4F4C5435768E2C5CC /* ScheduledTaskStore.swift */,
+			);
+			name = "EmeraldScheduler";
+			sourceTree = "<group>";
+		};
 		AFDD9C09EF3ACBF506B3D022 /* StarlingPotEngine */ = {
 			isa = PBXGroup;
 			children = (
@@ -542,6 +601,7 @@
 				F2F8BF486D12AE8F638AD3B6 /* AppSettings.swift */,
 				CA4324292E85EF11808755F3 /* BotModels.swift */,
 				148FF5D2F0530050B12AB1D2 /* PersistenceStore.swift */,
+				06DC6FC97D4F1FE55BBC1BCC /* ScheduledTaskRunner.swift */,
 				7690456197B95A0609E99A71 /* AppState.swift */,
 			);
 			name = "EmeraldCore";
@@ -580,6 +640,7 @@
 				63B2C8B37997057D5F3320D0 /* GmailSettingsView.swift */,
 				B92EB1D2E21C90BF0A53F4F5 /* MCPSettingsView.swift */,
 				2E214CE3901CD29682EBD36D /* PromptsSettingsView.swift */,
+				15E6A69A364FD37C260ED394 /* SchedulesSettingsView.swift */,
 				7AF2725B281560AF9BB33FDC /* SettingsView.swift */,
 				7E7ACD6A5FD48D4416227811 /* SidebarView.swift */,
 			);
@@ -591,6 +652,7 @@
 			children = (
 				3B014736E1104F9C660A28CD /* EmeraldTests.swift */,
 				324F69BDFA7B2904DA73DA29 /* GmailMCPTests.swift */,
+				258D96762218D3FD542F3115 /* SchedulerTests.swift */,
 				8F4A347F948BDFC1D4F65DAC /* StarlingPotEngineTests.swift */,
 			);
 			name = "EmeraldTests";
@@ -648,6 +710,22 @@
 			productReference = FAD01B0E08500E0183199EE2 /* EmeraldUI */;
 			productType = "com.apple.product-type.library.static";
 		};
+		AB5CB783780B1663F3DE513F /* EmeraldScheduler */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE63711ADB5F73ED00628C2E /* Build configuration list for PBXNativeTarget "EmeraldScheduler" */;
+			buildPhases = (
+				1D14DE3972B214FED00A1679 /* Sources */,
+				B5D1AC60176DAB4C22561BBB /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = EmeraldScheduler;
+			productName = EmeraldScheduler;
+			productReference = 95DAD6DC8E507E54C96B6F6A /* EmeraldScheduler */;
+			productType = "com.apple.product-type.library.static";
+		};
 		232643D533A586CF705ED64E /* StarlingPotEngine */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = FACD71D1170B31A994FF6E1B /* Build configuration list for PBXNativeTarget "StarlingPotEngine" */;
@@ -693,6 +771,7 @@
 				45440DEB442B24D40094C1F5 /* EmeraldMCP */,
 				AD33FA5AA2669482C0B0BE96 /* EmeraldLLM */,
 				11458EEA86A76D8954889AFA /* EmeraldUI */,
+				608B99DC4C37F9E7DDB4C1E1 /* EmeraldScheduler */,
 				DA2541EB8F4FFAC938058326 /* GmailEngine */,
 			);
 			name = EmeraldCore;
@@ -755,6 +834,7 @@
 				676537C2423C5F06E45848FF /* EmeraldMCP */,
 				5DBF7A25892D55F56E3DEFFE /* EmeraldLLM */,
 				EBE6FAB291750DA729EB874F /* EmeraldUI */,
+				EEC9EFEC327A3FF00E836D1A /* EmeraldScheduler */,
 				7EA896647DDF2C9998F2E5A4 /* GmailEngine */,
 				40AA77FAB51FC6BE44EA2605 /* EmeraldCore */,
 				56553F569DF25957F468CE9A /* StarlingMCPServer */,
@@ -778,6 +858,7 @@
 				84E7C7701446B26013286C96 /* EmeraldMCP */,
 				E4335279EF0E0B17F3A3523B /* EmeraldLLM */,
 				3180B6894B70E55039BC72A3 /* EmeraldUI */,
+				E3660E9296B949AA995D1728 /* EmeraldScheduler */,
 				4B083D2F74BA99789D4B75E8 /* EmeraldCore */,
 				70B4B07DD42BB95040CD6806 /* StarlingPotEngine */,
 				864E222BE9889C88FC5F11C8 /* GmailEngine */,
@@ -821,6 +902,7 @@
 				E1C831C70881090E4B9A1596 /* EmeraldCore */,
 				EA44C03C3BB7B1B3F6A9A946 /* EmeraldLLM */,
 				1555E69F1DBF943C7E3CDE32 /* EmeraldMCP */,
+				AB5CB783780B1663F3DE513F /* EmeraldScheduler */,
 				8B9F38AE1CD5D445CC7206EA /* EmeraldUI */,
 				9F8B28C3BBAFF6A74E51119F /* GmailEngine */,
 				232643D533A586CF705ED64E /* StarlingPotEngine */,
@@ -879,6 +961,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		1D14DE3972B214FED00A1679 /* Sources (EmeraldScheduler) */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				628BC6B85DF7AEA23F66489F /* ScheduleCalculator.swift in Sources */,
+				AE456E35EEDD73DF2B6310B4 /* ScheduledTaskModels.swift in Sources */,
+				E7944CDC585F92EDB9E0515F /* ScheduledTaskStore.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B1F37CB6682EDEEEB0CA453F /* Sources (StarlingPotEngine) */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -909,6 +1001,7 @@
 				5A1D5CA63299EBA3CF1A9967 /* AppSettings.swift in Sources */,
 				A6F223FE12C7E83A553E6EA4 /* BotModels.swift in Sources */,
 				EF854DCDA5C6CFF84A1FD309 /* PersistenceStore.swift in Sources */,
+				4B31EEFB26B47954AA55FDE8 /* ScheduledTaskRunner.swift in Sources */,
 				D728475A00E25A8F9F5C2720 /* AppState.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -947,6 +1040,7 @@
 				3027FCFD6D7CD58182D9999B /* GmailSettingsView.swift in Sources */,
 				57D6879FD095C046ADAE7F49 /* MCPSettingsView.swift in Sources */,
 				A252F924BB550DC5F120F944 /* PromptsSettingsView.swift in Sources */,
+				EA5E19B5CE59986BB43F39B5 /* SchedulesSettingsView.swift in Sources */,
 				E56FF4C944A48EC4DEF376B5 /* SettingsView.swift in Sources */,
 				CBA6B2714EB85C3E202C26D6 /* SidebarView.swift in Sources */,
 			);
@@ -958,6 +1052,7 @@
 			files = (
 				8D6BCE3A34DE52B0E325BC19 /* EmeraldTests.swift in Sources */,
 				1CA2F7F02E07637E031C6E34 /* GmailMCPTests.swift in Sources */,
+				CE6EBC683CD00F5C62CFBCE6 /* SchedulerTests.swift in Sources */,
 				6A864522085B33A5DB9BCBFE /* StarlingPotEngineTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -984,6 +1079,11 @@
 			isa = PBXTargetDependency;
 			target = 8B9F38AE1CD5D445CC7206EA /* EmeraldUI */;
 			targetProxy = 8B11DB364CF9509DA4991156 /* PBXContainerItemProxy */;
+		};
+		608B99DC4C37F9E7DDB4C1E1 /* PBXTargetDependency (EmeraldScheduler) */ = {
+			isa = PBXTargetDependency;
+			target = AB5CB783780B1663F3DE513F /* EmeraldScheduler */;
+			targetProxy = 20C6F3638C77C8B049E3912F /* PBXContainerItemProxy */;
 		};
 		DA2541EB8F4FFAC938058326 /* PBXTargetDependency (GmailEngine) */ = {
 			isa = PBXTargetDependency;
@@ -1014,6 +1114,11 @@
 			isa = PBXTargetDependency;
 			target = 8B9F38AE1CD5D445CC7206EA /* EmeraldUI */;
 			targetProxy = 523B85475664094CF32F7934 /* PBXContainerItemProxy */;
+		};
+		EEC9EFEC327A3FF00E836D1A /* PBXTargetDependency (EmeraldScheduler) */ = {
+			isa = PBXTargetDependency;
+			target = AB5CB783780B1663F3DE513F /* EmeraldScheduler */;
+			targetProxy = EFEC9F984BB1A58DC9761A47 /* PBXContainerItemProxy */;
 		};
 		7EA896647DDF2C9998F2E5A4 /* PBXTargetDependency (GmailEngine) */ = {
 			isa = PBXTargetDependency;
@@ -1049,6 +1154,11 @@
 			isa = PBXTargetDependency;
 			target = 8B9F38AE1CD5D445CC7206EA /* EmeraldUI */;
 			targetProxy = EB66A6174AB262CEEA1BD0FA /* PBXContainerItemProxy */;
+		};
+		E3660E9296B949AA995D1728 /* PBXTargetDependency (EmeraldScheduler) */ = {
+			isa = PBXTargetDependency;
+			target = AB5CB783780B1663F3DE513F /* EmeraldScheduler */;
+			targetProxy = 88C8AC043DB27B4744906E23 /* PBXContainerItemProxy */;
 		};
 		4B083D2F74BA99789D4B75E8 /* PBXTargetDependency (EmeraldCore) */ = {
 			isa = PBXTargetDependency;
@@ -1161,6 +1271,22 @@
 			name = Debug;
 		};
 		F4F2B2241F3A701C24C39F52 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Release;
+		};
+		D21197D95219BAA2AD989C2A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = "YES";
+			};
+			name = Debug;
+		};
+		89188C24EA8FE31CD8A435C5 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -1341,6 +1467,15 @@
 			buildConfigurations = (
 				3ACFBA0CFD0E6D6908967896 /* Debug */,
 				F4F2B2241F3A701C24C39F52 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CE63711ADB5F73ED00628C2E /* Build configuration list for PBXNativeTarget "EmeraldScheduler" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D21197D95219BAA2AD989C2A /* Debug */,
+				89188C24EA8FE31CD8A435C5 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

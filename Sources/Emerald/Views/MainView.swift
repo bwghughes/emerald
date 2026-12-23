@@ -87,6 +87,13 @@ struct MainView: View {
                     .environment(appState)
             }
         }
+        .sheet(isPresented: Binding(
+            get: { appState.showSchedulesSheet },
+            set: { appState.showSchedulesSheet = $0 }
+        )) {
+            SchedulesSheet()
+                .environment(appState)
+        }
     }
 
     private func exportSelected(markdown: Bool) {

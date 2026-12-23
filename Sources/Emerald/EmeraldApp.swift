@@ -54,6 +54,11 @@ struct EmeraldApp: App {
                 }
                 .keyboardShortcut("i", modifiers: [.command, .option])
 
+                Button("Scheduled Tasks...") {
+                    appState.showSchedulesSheet = true
+                }
+                .keyboardShortcut("t", modifiers: .command)
+
                 Divider()
 
                 Button("Refresh Server Models & Status") {
