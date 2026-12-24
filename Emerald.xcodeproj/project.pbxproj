@@ -55,9 +55,9 @@
 		4B31EEFB26B47954AA55FDE8 /* ScheduledTaskRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06DC6FC97D4F1FE55BBC1BCC /* ScheduledTaskRunner.swift */; };
 		D728475A00E25A8F9F5C2720 /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7690456197B95A0609E99A71 /* AppState.swift */; };
 		6030CF374EB7E7AD3C7C8B08 /* StarlingGenerableTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EC1DB9E0C780EB2B2029C11 /* StarlingGenerableTools.swift */; };
-		CE627D5FEF3ECC95444314D0 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C6F8611351531BC15D4214B /* main.swift */; };
+		C437D161509E61761B656274 /* StarlingMCPServerMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A7AE257FDF9C8CE235F2C6D /* StarlingMCPServerMain.swift */; };
 		35EA61567E7CA105584D505E /* GmailGenerableTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 896A4FAAB94B5923CDE355FC /* GmailGenerableTools.swift */; };
-		72E62B7B98C001F1881DAE5C /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5586F2E9D3EA253C6F0774CB /* main.swift */; };
+		F1814FE4A95343A7820E84CD /* GmailMCPServerMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 567F3BD900C65A19E8E9395C /* GmailMCPServerMain.swift */; };
 		CB6E084B1F6F2CCC86090E9D /* EmeraldApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EF2940FBC8731734CCC7C94 /* EmeraldApp.swift */; };
 		F3587FA2CC38C34F33FC2FFF /* ChatInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8084738A0B90417EA2C958C /* ChatInspectorView.swift */; };
 		4CC05A9B14551489892AE4FC /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A050D6DFBA8D775B7782E2EA /* ChatView.swift */; };
@@ -497,9 +497,9 @@
 		06DC6FC97D4F1FE55BBC1BCC /* ScheduledTaskRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ScheduledTaskRunner.swift"; path = "Sources/EmeraldCore/Services/ScheduledTaskRunner.swift"; sourceTree = SOURCE_ROOT; };
 		7690456197B95A0609E99A71 /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "AppState.swift"; path = "Sources/EmeraldCore/State/AppState.swift"; sourceTree = SOURCE_ROOT; };
 		6EC1DB9E0C780EB2B2029C11 /* StarlingGenerableTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingGenerableTools.swift"; path = "Sources/StarlingMCPServer/StarlingGenerableTools.swift"; sourceTree = SOURCE_ROOT; };
-		3C6F8611351531BC15D4214B /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "main.swift"; path = "Sources/StarlingMCPServer/main.swift"; sourceTree = SOURCE_ROOT; };
+		7A7AE257FDF9C8CE235F2C6D /* StarlingMCPServerMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "StarlingMCPServerMain.swift"; path = "Sources/StarlingMCPServer/StarlingMCPServerMain.swift"; sourceTree = SOURCE_ROOT; };
 		896A4FAAB94B5923CDE355FC /* GmailGenerableTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailGenerableTools.swift"; path = "Sources/GmailMCPServer/GmailGenerableTools.swift"; sourceTree = SOURCE_ROOT; };
-		5586F2E9D3EA253C6F0774CB /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "main.swift"; path = "Sources/GmailMCPServer/main.swift"; sourceTree = SOURCE_ROOT; };
+		567F3BD900C65A19E8E9395C /* GmailMCPServerMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "GmailMCPServerMain.swift"; path = "Sources/GmailMCPServer/GmailMCPServerMain.swift"; sourceTree = SOURCE_ROOT; };
 		2EF2940FBC8731734CCC7C94 /* EmeraldApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EmeraldApp.swift"; path = "Sources/Emerald/EmeraldApp.swift"; sourceTree = SOURCE_ROOT; };
 		B8084738A0B90417EA2C958C /* ChatInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatInspectorView.swift"; path = "Sources/Emerald/Views/ChatInspectorView.swift"; sourceTree = SOURCE_ROOT; };
 		A050D6DFBA8D775B7782E2EA /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatView.swift"; path = "Sources/Emerald/Views/ChatView.swift"; sourceTree = SOURCE_ROOT; };
@@ -885,7 +885,7 @@
 			isa = PBXGroup;
 			children = (
 				6EC1DB9E0C780EB2B2029C11 /* StarlingGenerableTools.swift */,
-				3C6F8611351531BC15D4214B /* main.swift */,
+				7A7AE257FDF9C8CE235F2C6D /* StarlingMCPServerMain.swift */,
 			);
 			name = "StarlingMCPServer";
 			sourceTree = "<group>";
@@ -894,7 +894,7 @@
 			isa = PBXGroup;
 			children = (
 				896A4FAAB94B5923CDE355FC /* GmailGenerableTools.swift */,
-				5586F2E9D3EA253C6F0774CB /* main.swift */,
+				567F3BD900C65A19E8E9395C /* GmailMCPServerMain.swift */,
 			);
 			name = "GmailMCPServer";
 			sourceTree = "<group>";
@@ -1409,7 +1409,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				6030CF374EB7E7AD3C7C8B08 /* StarlingGenerableTools.swift in Sources */,
-				CE627D5FEF3ECC95444314D0 /* main.swift in Sources */,
+				C437D161509E61761B656274 /* StarlingMCPServerMain.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1418,7 +1418,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				35EA61567E7CA105584D505E /* GmailGenerableTools.swift in Sources */,
-				72E62B7B98C001F1881DAE5C /* main.swift in Sources */,
+				F1814FE4A95343A7820E84CD /* GmailMCPServerMain.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2068,7 +2068,6 @@
 				IPHONEOS_DEPLOYMENT_TARGET = "18.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
 				MARKETING_VERSION = "1.0.0";
-				OTHER_LDFLAGS = ("-weak_framework", "FoundationModels");
 				PRODUCT_BUNDLE_IDENTIFIER = "com.emerald.chat.ios";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = "iphoneos";
@@ -2088,7 +2087,6 @@
 				IPHONEOS_DEPLOYMENT_TARGET = "18.0";
 				LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks");
 				MARKETING_VERSION = "1.0.0";
-				OTHER_LDFLAGS = ("-weak_framework", "FoundationModels");
 				PRODUCT_BUNDLE_IDENTIFIER = "com.emerald.chat.ios";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = "iphoneos";

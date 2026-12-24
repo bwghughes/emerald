@@ -22,5 +22,5 @@ workers_dev = true
 [[d1_databases]]
 binding = "DB"
 database_name = "emerald-sync-db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "39f4d3f8-f2d7-4c57-af69-384b2d619c15"
 migrations_dir = "migrations"
