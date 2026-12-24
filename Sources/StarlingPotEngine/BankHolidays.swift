@@ -50,8 +50,14 @@ public actor BankHolidayProvider {
 
     public init(cacheDirectory: URL? = nil) {
         let dir = cacheDirectory ?? {
+            #if os(macOS)
+            let fallbackDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+            #else
+            let fallbackDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+                ?? FileManager.default.temporaryDirectory
+            #endif
             let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-                ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+                ?? fallbackDir
             return appSupport.appendingPathComponent("Emerald", isDirectory: true)
         }()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

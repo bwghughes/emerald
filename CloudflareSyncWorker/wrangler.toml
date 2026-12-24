@@ -1,0 +1,26 @@
+name = "emerald-sync"
+main = "src/index.ts"
+compatibility_date = "2025-12-01"
+workers_dev = true
+
+# Optional: configure observability logs in Cloudflare Dashboard
+# [observability]
+# enabled = true
+
+# Optional: restrict CORS Access-Control-Allow-Origin (defaults to "*")
+# [vars]
+# ALLOWED_ORIGIN = "*"
+
+# Cloudflare D1 database binding
+# 1. Create the database:
+#      npx wrangler d1 create emerald-sync-db
+# 2. Paste the returned database_id below.
+# 3. Apply migrations:
+#      npx wrangler d1 migrations apply emerald-sync-db --remote
+# 4. Set the Bearer authentication secret (never commit secrets to wrangler.toml):
+#      npx wrangler secret put EMERALD_SYNC_SECRET
+[[d1_databases]]
+binding = "DB"
+database_name = "emerald-sync-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+migrations_dir = "migrations"

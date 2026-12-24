@@ -8,8 +8,14 @@ public actor BillRulesStore {
         if let custom = fileURL {
             self.fileURL = custom
         } else {
+            #if os(macOS)
+            let fallbackDir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+            #else
+            let fallbackDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+                ?? FileManager.default.temporaryDirectory
+            #endif
             let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-                ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+                ?? fallbackDir
             let dir = appSupport.appendingPathComponent("Emerald", isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             self.fileURL = dir.appendingPathComponent("starling_rules.json")

@@ -108,10 +108,12 @@ public struct ThinkingDisclosureView: View {
         }
         .background(Color.primary.opacity(0.035))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .emeraldLiquidSheen(cornerRadius: 8, intensity: isExpanded ? 0.22 : 0.14)
         .overlay(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
         )
+        .emeraldIridescentBorder(cornerRadius: 8, lineWidth: 1.35, isActive: isStreaming)
         .onAppear {
             if !didInitialize {
                 isExpanded = expandedByDefault
@@ -159,5 +161,6 @@ public struct EmeraldBankingSummaryBanner: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
         .background(accent.opacity(0.06))
+        .emeraldLiquidSheen(cornerRadius: 0, intensity: isShortfall ? 0.18 : 0.30)
     }
 }

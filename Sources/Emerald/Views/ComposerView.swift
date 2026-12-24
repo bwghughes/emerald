@@ -276,6 +276,12 @@ struct ComposerView: View {
                     lineWidth: isDropTargeted ? 2 : 1
                 )
         )
+        .emeraldIridescentBorder(
+            cornerRadius: 14,
+            lineWidth: 1.75,
+            isActive: appState.isGenerating || appState.activeRelayJobStatusText != nil,
+            enabled: appState.settings.enableMetalShaders
+        )
         .shadow(color: Color.black.opacity(0.06), radius: 8, y: 2)
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             for provider in providers {

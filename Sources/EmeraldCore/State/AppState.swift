@@ -12,8 +12,12 @@ public enum ToolApprovalDecision: Sendable {
 public final class AppState {
     public let store: PersistenceStore
     public let schedulerStore: FileScheduledTaskStore
+    public let memoryStore: AgentMemoryStore
+    public let todoStore: AgentTodoStore
     public let router: LLMRouter
     public let mcpManager: MCPManager
+    public let syncClient: CloudflareSyncClient
+    internal let syncSecrets: any SyncSecretStore
 
     public var llmClient: LLMClient { router.openAIClient }
     public var anthropicClient: AnthropicClient { router.anthropicClient }
@@ -48,19 +52,51 @@ public final class AppState {
     public var runningScheduledTaskIDs: Set<UUID> = []
     public var showSchedulesSheet: Bool = false
 
+    // Cloudflare Sync state
+    public private(set) var syncStatus: SyncRunStatus = .idle
+    public private(set) var hasSyncToken: Bool = false
+    public private(set) var hasSyncPassphrase: Bool = false
+
+    // Agent Brain & Relay state
+    public var memoryDocuments: [MemoryDocument] = []
+    public var agentTodos: [AgentTodoItem] = []
+    public var recentRelayJobs: [RelayJob] = []
+    public private(set) var activeRelayJobStatusText: String? = nil
+    public private(set) var lastCompactionSummary: String? = nil
+
     private var generationTask: Task<Void, Never>?
     private var telemetryTask: Task<Void, Never>?
     internal var schedulerTickerTask: Task<Void, Never>?
+    internal var autoSyncTask: Task<Void, Never>?
+    internal var debouncedSyncTask: Task<Void, Never>?
+    internal var relayHostTask: Task<Void, Never>?
+    internal var activeRelayClientTask: Task<Void, Never>?
+    internal var activeHostRelayJobIDs: Set<UUID> = []
+    internal var isApplyingRemoteSync: Bool = false
+    internal var lastSavedSettingsSnapshot: SyncedSettingsSnapshot?
     private var approvalContinuations: [String: CheckedContinuation<ToolApprovalDecision, Never>] = [:]
 
-    public init(store: PersistenceStore = PersistenceStore(), router: LLMRouter = LLMRouter()) {
+    public init(
+        store: PersistenceStore = PersistenceStore(),
+        router: LLMRouter = LLMRouter(),
+        syncClient: CloudflareSyncClient = CloudflareSyncClient(),
+        syncSecrets: any SyncSecretStore = KeychainSyncSecretStore()
+    ) {
         self.store = store
         self.schedulerStore = FileScheduledTaskStore(directory: store.baseDirectory)
+        self.memoryStore = AgentMemoryStore(directory: store.baseDirectory)
+        self.todoStore = AgentTodoStore(directory: store.baseDirectory)
         self.router = router
         self.mcpManager = MCPManager(store: store)
+        self.syncClient = syncClient
+        self.syncSecrets = syncSecrets
         self.settings = store.loadSettings()
         self.conversations = store.loadConversations()
+        self.memoryDocuments = memoryStore.loadAllDocuments()
+        self.agentTodos = todoStore.loadTodos()
+        store.seedSettingsUpdatedAtFromDiskIfNeeded()
         migratePlaintextEndpointKeysToKeychain()
+        self.lastSavedSettingsSnapshot = SyncedSettingsSnapshot(from: self.settings)
         refreshKeychainTokenFlags()
         initializeSchedulerState()
 
@@ -79,6 +115,8 @@ public final class AppState {
     public func startBackgroundServices() {
         startTelemetryPolling()
         startSchedulerLoop()
+        startAutoSyncLoop()
+        startRelayHostLoopIfNeeded()
         Task {
             await refreshModelsForActiveProfile(silent: true)
             await syncManagedBotMCPServers()
@@ -90,6 +128,10 @@ public final class AppState {
         stopGeneration()
         telemetryTask?.cancel()
         schedulerTickerTask?.cancel()
+        autoSyncTask?.cancel()
+        debouncedSyncTask?.cancel()
+        relayHostTask?.cancel()
+        activeRelayClientTask?.cancel()
         await mcpManager.disconnectAll()
     }
 
@@ -175,6 +217,9 @@ public final class AppState {
             gmailFlags[account.id] = readGmailCredentials(for: account.id)?.isAuthorized ?? false
         }
         gmailAuthorizedByAccountID = gmailFlags
+
+        hasSyncToken = syncSecrets.readBearerToken() != nil
+        hasSyncPassphrase = syncSecrets.readEncryptionPassphrase() != nil
     }
 
     // MARK: - Multi-Account Gmail Management (Keychain-Backed)
@@ -361,6 +406,7 @@ public final class AppState {
     }
 
     public func syncManagedBotMCPServers() async {
+        #if os(macOS)
         for bot in settings.bots where bot.kind == .banking {
             let serverName = bot.managedMCPServerName ?? BotConfig.starlingMCPServerName
             guard let binaryPath = MCPManager.locateBundledBinary(named: "StarlingMCPServer") else {
@@ -396,9 +442,11 @@ public final class AppState {
         }
 
         await syncManagedGmailMCPServer()
+        #endif
     }
 
     public func syncManagedGmailMCPServer() async {
+        #if os(macOS)
         let serverName = BotConfig.gmailMCPServerName
         guard let binaryPath = MCPManager.locateBundledBinary(named: "GmailMCPServer") else {
             await mcpManager.removeManagedServer(named: serverName)
@@ -432,6 +480,7 @@ public final class AppState {
             approvalOverride: .inheritGlobal
         )
         await mcpManager.upsertManagedServer(config)
+        #endif
     }
 
     public func testStarlingConnection(for botID: UUID) async -> Result<String, Error> {
@@ -591,6 +640,13 @@ public final class AppState {
 
     public func saveSettings() {
         try? store.saveSettings(settings)
+        guard !isApplyingRemoteSync else { return }
+        let currentSnapshot = SyncedSettingsSnapshot(from: settings)
+        if currentSnapshot != lastSavedSettingsSnapshot {
+            lastSavedSettingsSnapshot = currentSnapshot
+            store.touchSettingsUpdatedAt()
+            scheduleDebouncedSync()
+        }
     }
 
     public func selectActiveProfile(id: UUID) {
@@ -732,6 +788,10 @@ public final class AppState {
         selectedConversationID = conv.id
         draftAttachments.removeAll()
         try? store.saveConversation(conv)
+        if !isApplyingRemoteSync {
+            store.removeTombstone(id: conv.id.uuidString, kind: .conversation)
+            scheduleDebouncedSync()
+        }
         return conv
     }
 
@@ -741,6 +801,10 @@ public final class AppState {
         }
         conversations.removeAll { $0.id == id }
         store.deleteConversation(id: id)
+        if !isApplyingRemoteSync {
+            store.recordTombstone(id: id.uuidString, kind: .conversation)
+            scheduleDebouncedSync()
+        }
         if selectedConversationID == id {
             if let first = conversationsForBot(activeBot).first {
                 selectedConversationID = first.id
@@ -779,7 +843,12 @@ public final class AppState {
 
     private func persistConversation(at index: Int) {
         guard conversations.indices.contains(index) else { return }
-        try? store.saveConversation(conversations[index])
+        let conv = conversations[index]
+        try? store.saveConversation(conv)
+        if !isApplyingRemoteSync {
+            store.removeTombstone(id: conv.id.uuidString, kind: .conversation)
+            scheduleDebouncedSync()
+        }
     }
 
     // MARK: - Attachments & MCP Resources / Prompts
@@ -889,7 +958,16 @@ public final class AppState {
 
         persistConversation(at: convIdx)
         sortConversationsToTop(id: convID)
-        startAssistantLoop(conversationID: convID)
+
+        if settings.syncConfig.hostRelayMode == .remoteClient {
+            let relayPrompt = userMsg.effectiveUserContentForModel
+            activeRelayClientTask?.cancel()
+            activeRelayClientTask = Task { [weak self] in
+                await self?.sendPromptViaMacMiniRelay(conversationID: convID, prompt: relayPrompt)
+            }
+        } else {
+            startAssistantLoop(conversationID: convID)
+        }
     }
 
     public func editAndRerunUserMessage(messageID: UUID, newContent: String) {
@@ -932,6 +1010,9 @@ public final class AppState {
     public func stopGeneration() {
         generationTask?.cancel()
         generationTask = nil
+        activeRelayClientTask?.cancel()
+        activeRelayClientTask = nil
+        activeRelayJobStatusText = nil
         for (id, cont) in approvalContinuations {
             pendingApprovalToolCallIDs.remove(id)
             cont.resume(returning: .deny)
@@ -1041,9 +1122,15 @@ public final class AppState {
             let assistantMsgID = assistantMsg.id
             self.appendMessage(assistantMsg, to: conversationID)
 
-            let historyForRequest = conv.messages
             let apiKey = self.resolvedAPIKey(for: profile)
             let systemPrompt = self.effectiveSystemPrompt(for: conv)
+            let historyForRequest = await self.prepareMessagesForRequest(
+                systemPrompt: systemPrompt,
+                messages: conv.messages,
+                profile: profile,
+                apiKey: apiKey,
+                model: model
+            )
 
             var completedToolCalls: [StreamedToolCall] = []
             var receivedAnyOutput = false
@@ -1118,6 +1205,12 @@ public final class AppState {
             self.persistConversation(id: conversationID)
 
             if Task.isCancelled || completedToolCalls.isEmpty {
+                if !Task.isCancelled {
+                    let finalText = self.conversation(by: conversationID)?
+                        .messages.first(where: { $0.id == assistantMsgID })?.content ?? ""
+                    let botID = self.bot(for: self.conversation(by: conversationID)).id
+                    self.extractAndMergeTodosIfAny(from: finalText, botID: botID, conversationID: conversationID)
+                }
                 return .succeeded
             }
 
@@ -1161,23 +1254,40 @@ public final class AppState {
 
                 let start = Date()
                 do {
-                    let scopedArgs = self.scopedToolArgumentsJSON(for: record, conversation: activeConvForTools)
-                    let result = try await self.mcpManager.callTool(
-                        serverName: record.serverName,
-                        toolName: record.toolName,
-                        argumentsJSON: scopedArgs
+                    let rawText: String
+                    let isErrorFlag: Bool
+                    if record.serverName == ResearchSubagent.virtualServerName
+                        && record.toolName == ResearchSubagent.virtualToolName {
+                        rawText = try await self.executeResearchSubagentToolCall(
+                            record: record,
+                            conversation: activeConvForTools
+                        )
+                        isErrorFlag = false
+                    } else {
+                        let scopedArgs = self.scopedToolArgumentsJSON(for: record, conversation: activeConvForTools)
+                        let result = try await self.mcpManager.callTool(
+                            serverName: record.serverName,
+                            toolName: record.toolName,
+                            argumentsJSON: scopedArgs
+                        )
+                        rawText = result.text
+                        isErrorFlag = result.isError
+                    }
+                    let trimmedText = ContextCompactor.trimToolOutput(
+                        rawText.isEmpty ? "(empty tool result)" : rawText,
+                        maxChars: self.settings.contextBudget.maxToolResultChars
                     )
                     let elapsed = Date().timeIntervalSince(start) * 1000.0
                     self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
-                        tc.status = result.isError ? .failed : .completed
-                        tc.resultText = result.text
-                        tc.isError = result.isError
+                        tc.status = isErrorFlag ? .failed : .completed
+                        tc.resultText = trimmedText
+                        tc.isError = isErrorFlag
                         tc.durationMs = elapsed
                     }
                     self.appendMessage(
                         ChatMessage(
                             role: .tool,
-                            content: result.text.isEmpty ? "(empty tool result)" : result.text,
+                            content: trimmedText,
                             toolCallID: record.id,
                             toolName: record.qualifiedName
                         ),
@@ -1221,8 +1331,15 @@ public final class AppState {
     ) async -> ProviderRunOutcome {
         guard let conv = self.conversation(by: conversationID) else { return .failed }
         let tools = self.effectiveTools(for: conv)
-        let historyForRequest = conv.messages
         let systemPrompt = self.effectiveSystemPrompt(for: conv)
+        let profile = self.effectiveProfile(for: conv)
+        let historyForRequest = await self.prepareMessagesForRequest(
+            systemPrompt: systemPrompt,
+            messages: conv.messages,
+            profile: profile,
+            apiKey: "",
+            model: OnDeviceFoundationModelClient.modelDisplayName
+        )
 
         let displayModel = isFailoverAttempt
             ? "\(OnDeviceFoundationModelClient.modelDisplayName) (Failover)"
@@ -1268,6 +1385,10 @@ public final class AppState {
                 }
             }
             self.persistConversation(id: conversationID)
+            let finalText = self.conversation(by: conversationID)?
+                .messages.first(where: { $0.id == assistantMsgID })?.content ?? ""
+            let botID = self.bot(for: self.conversation(by: conversationID)).id
+            self.extractAndMergeTodosIfAny(from: finalText, botID: botID, conversationID: conversationID)
             return .succeeded
         } catch is CancellationError {
             self.persistConversation(id: conversationID)
@@ -1338,21 +1459,35 @@ public final class AppState {
 
         let start = Date()
         do {
-            let scopedArgs = self.scopedToolArgumentsJSON(for: record, conversation: activeConv)
-            let result = try await self.mcpManager.callTool(
-                serverName: record.serverName,
-                toolName: record.toolName,
-                argumentsJSON: scopedArgs
+            let rawText: String
+            let isErrorFlag: Bool
+            if record.serverName == ResearchSubagent.virtualServerName
+                && record.toolName == ResearchSubagent.virtualToolName {
+                rawText = try await self.executeResearchSubagentToolCall(record: record, conversation: activeConv)
+                isErrorFlag = false
+            } else {
+                let scopedArgs = self.scopedToolArgumentsJSON(for: record, conversation: activeConv)
+                let result = try await self.mcpManager.callTool(
+                    serverName: record.serverName,
+                    toolName: record.toolName,
+                    argumentsJSON: scopedArgs
+                )
+                rawText = result.text
+                isErrorFlag = result.isError
+            }
+            let trimmedText = ContextCompactor.trimToolOutput(
+                rawText.isEmpty ? "(empty tool result)" : rawText,
+                maxChars: self.settings.contextBudget.maxToolResultChars
             )
             let elapsed = Date().timeIntervalSince(start) * 1000.0
             self.updateToolCall(at: insertedIndex, in: assistantMsgID, conversationID: conversationID) { tc in
-                tc.status = result.isError ? .failed : .completed
-                tc.resultText = result.text
-                tc.isError = result.isError
+                tc.status = isErrorFlag ? .failed : .completed
+                tc.resultText = trimmedText
+                tc.isError = isErrorFlag
                 tc.durationMs = elapsed
             }
             self.persistConversation(id: conversationID)
-            return result.text.isEmpty ? "(empty tool result)" : result.text
+            return trimmedText
         } catch {
             let elapsed = Date().timeIntervalSince(start) * 1000.0
             let errText = "Error executing tool: \(error.localizedDescription)"
@@ -1369,14 +1504,15 @@ public final class AppState {
 
     // MARK: - Per-Bot Tool & Prompt Scoping (Gmail Multi-Bot Isolation)
 
-    /// Returns MCP tools visible to a given conversation, enforcing per-bot Gmail access and read/write permissions.
+    /// Returns MCP tools visible to a given conversation, enforcing per-bot Gmail access, read/write permissions,
+    /// and optionally exposing the scoped read-only Research Subagent tool.
     public func effectiveTools(for conversation: Conversation?) -> [MCPTool] {
         let excluded = conversation?.disabledMCPServers ?? []
         let allTools = mcpManager.activeTools(excluding: excluded)
         let targetBot = bot(for: conversation)
         let allowedGmailAccounts = authorizedGmailAccounts(for: targetBot)
 
-        return allTools.filter { tool in
+        var filtered = allTools.filter { tool in
             if tool.serverName == BotConfig.gmailMCPServerName {
                 guard targetBot.gmailAccess.enabled && !allowedGmailAccounts.isEmpty else {
                     return false
@@ -1391,33 +1527,58 @@ public final class AppState {
             }
             return true
         }
+
+        if settings.enableResearchSubagent,
+           filtered.contains(where: { ResearchSubagent.isReadOnlyTool($0) }) {
+            filtered.append(ResearchSubagent.virtualMCPTool())
+        }
+
+        return filtered
     }
 
-    /// Appends authorized Gmail account context to a bot's system prompt so any bot with Gmail enabled
-    /// knows the exact Personal & Google Workspace accounts it can query.
+    /// Appends authorized Gmail account context and structured turn context (date/time, standing orders,
+    /// plain-Markdown memory, and open action todos) to the conversation's system prompt.
     public func effectiveSystemPrompt(for conversation: Conversation) -> String {
         let targetBot = bot(for: conversation)
         let allowedAccounts = authorizedGmailAccounts(for: targetBot)
-        guard targetBot.gmailAccess.enabled && !allowedAccounts.isEmpty else {
-            return conversation.systemPrompt
+        var prompt = conversation.systemPrompt
+
+        if targetBot.gmailAccess.enabled && !allowedAccounts.isEmpty {
+            let accountLines = allowedAccounts.map { acct in
+                let domainSuffix = acct.accountType == .workspace && !acct.hostedDomain.isEmpty ? ", domain: \(acct.hostedDomain)" : ""
+                return "- \(acct.label) <\(acct.emailAddress)> [\(acct.accountType.displayName)\(domainSuffix), account mode: \(acct.accessMode.shortLabel)]"
+            }.joined(separator: "\n")
+
+            let writeNote = targetBot.gmailAccess.allowWriteTools
+                ? "Write tools are enabled for this bot (prefer drafts over sending unless explicitly asked)."
+                : "This bot has READ-ONLY Gmail access (do not attempt to draft, send, or modify labels)."
+
+            prompt += """
+
+            [Connected Google Mail Accounts Authorized for This Bot]
+            \(accountLines)
+            \(writeNote)
+            """
         }
 
-        let accountLines = allowedAccounts.map { acct in
-            let domainSuffix = acct.accountType == .workspace && !acct.hostedDomain.isEmpty ? ", domain: \(acct.hostedDomain)" : ""
-            return "- \(acct.label) <\(acct.emailAddress)> [\(acct.accountType.displayName)\(domainSuffix), account mode: \(acct.accessMode.shortLabel)]"
-        }.joined(separator: "\n")
+        let globalStanding = memoryDocuments.first(where: { $0.botID == nil && $0.kind == .standingOrders })?.markdown
+        let globalMemory = memoryDocuments.first(where: { $0.botID == nil && $0.kind == .memory })?.markdown
+        let botStanding = memoryDocuments.first(where: { $0.botID == targetBot.id && $0.kind == .standingOrders })?.markdown
+        let botMemory = memoryDocuments.first(where: { $0.botID == targetBot.id && $0.kind == .memory })?.markdown
+        let openTodos = agentTodos.filter { !$0.isCompleted && ($0.botID == nil || $0.botID == targetBot.id) }
 
-        let writeNote = targetBot.gmailAccess.allowWriteTools
-            ? "Write tools are enabled for this bot (prefer drafts over sending unless explicitly asked)."
-            : "This bot has READ-ONLY Gmail access (do not attempt to draft, send, or modify labels)."
+        let turnAddendum = TurnContextBuilder.buildTurnAddendum(
+            globalStandingOrders: globalStanding,
+            globalMemory: globalMemory,
+            botStandingOrders: botStanding,
+            botMemory: botMemory,
+            openTodos: openTodos
+        )
+        if !turnAddendum.isEmpty {
+            prompt += "\n\n" + turnAddendum
+        }
 
-        let addendum = """
-
-        [Connected Google Mail Accounts Authorized for This Bot]
-        \(accountLines)
-        \(writeNote)
-        """
-        return conversation.systemPrompt + addendum
+        return prompt
     }
 
     /// Injects `_allowed_account_ids` into Gmail MCP tool arguments when a bot is scoped to specific accounts.
@@ -1442,7 +1603,39 @@ public final class AppState {
     }
 
     private func obtainApproval(for record: ToolCallRecord, conversation: Conversation?) async -> ToolApprovalDecision {
-        // 0. Per-bot read-only Gmail auto-approval (write/send/modify tools still require explicit approval)
+        // 0a. Scoped read-only Research Subagent is always safe to run
+        if record.serverName == ResearchSubagent.virtualServerName && record.toolName == ResearchSubagent.virtualToolName {
+            return .allowOnce
+        }
+
+        // 0b. Evaluate declarative ToolPermissionEngine rules first (.interactive context)
+        let ruleEval = ToolPermissionEngine.evaluate(
+            serverName: record.serverName,
+            toolName: record.toolName,
+            argumentsJSON: record.argumentsJSON,
+            context: .interactive,
+            rules: settings.toolPermissionRules
+        )
+        if ruleEval.matchedRule != nil {
+            switch ruleEval.action {
+            case .allow:
+                return .allowOnce
+            case .deny:
+                return .deny
+            case .ask:
+                // Check explicit per-tool Always Allow before prompting user
+                let permKey = AppSettings.toolPermissionKey(serverName: record.serverName, toolName: record.toolName)
+                if settings.alwaysAllowedTools.contains(permKey) {
+                    return .allowOnce
+                }
+                pendingApprovalToolCallIDs.insert(record.id)
+                return await withCheckedContinuation { continuation in
+                    approvalContinuations[record.id] = continuation
+                }
+            }
+        }
+
+        // 0c. Per-bot read-only Gmail auto-approval (write/send/modify tools still require explicit approval)
         if record.serverName == BotConfig.gmailMCPServerName {
             let targetBot = bot(for: conversation)
             if targetBot.gmailAccess.autoApproveReadOnlyTools && BotGmailAccess.readOnlyToolNames.contains(record.toolName) {
@@ -1567,5 +1760,27 @@ public final class AppState {
 
     internal func persistConversationByID(_ id: UUID) {
         persistConversation(id: id)
+    }
+
+    // Internal bridges for AppStateSync extension
+    internal func setSyncStatus(_ status: SyncRunStatus) {
+        self.syncStatus = status
+    }
+
+    internal func setSyncSecretFlags(hasToken: Bool, hasPassphrase: Bool) {
+        self.hasSyncToken = hasToken
+        self.hasSyncPassphrase = hasPassphrase
+    }
+
+    internal func setActiveRelayJobStatusText(_ text: String?) {
+        self.activeRelayJobStatusText = text
+    }
+
+    internal func setLastCompactionSummary(_ summary: String?) {
+        self.lastCompactionSummary = summary
+    }
+
+    internal func setIsGenerating(_ value: Bool) {
+        self.isGenerating = value
     }
 }

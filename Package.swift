@@ -13,6 +13,8 @@ let package = Package(
         .library(name: "EmeraldLLM", targets: ["EmeraldLLM"]),
         .library(name: "EmeraldUI", targets: ["EmeraldUI"]),
         .library(name: "EmeraldScheduler", targets: ["EmeraldScheduler"]),
+        .library(name: "EmeraldSync", targets: ["EmeraldSync"]),
+        .library(name: "EmeraldAgent", targets: ["EmeraldAgent"]),
         .library(name: "StarlingPotEngine", targets: ["StarlingPotEngine"]),
         .library(name: "GmailEngine", targets: ["GmailEngine"]),
         // App orchestration layer & executables
@@ -43,6 +45,9 @@ let package = Package(
         .target(
             name: "EmeraldUI",
             path: "Sources/EmeraldUI",
+            exclude: [
+                "Shaders/EmeraldShaders.metal"
+            ],
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -50,6 +55,24 @@ let package = Package(
         .target(
             name: "EmeraldScheduler",
             path: "Sources/EmeraldScheduler",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "EmeraldSync",
+            path: "Sources/EmeraldSync",
+            swiftSettings: [
+                .swiftLanguageMode(.v6)
+            ]
+        ),
+        .target(
+            name: "EmeraldAgent",
+            dependencies: [
+                "EmeraldLLM",
+                "EmeraldMCP"
+            ],
+            path: "Sources/EmeraldAgent",
             swiftSettings: [
                 .swiftLanguageMode(.v6)
             ]
@@ -75,6 +98,8 @@ let package = Package(
                 "EmeraldLLM",
                 "EmeraldUI",
                 "EmeraldScheduler",
+                "EmeraldSync",
+                "EmeraldAgent",
                 "GmailEngine"
             ],
             path: "Sources/EmeraldCore",
@@ -125,6 +150,8 @@ let package = Package(
                 "EmeraldLLM",
                 "EmeraldUI",
                 "EmeraldScheduler",
+                "EmeraldSync",
+                "EmeraldAgent",
                 "EmeraldCore",
                 "StarlingPotEngine",
                 "GmailEngine"

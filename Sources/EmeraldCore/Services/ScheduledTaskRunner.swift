@@ -1,5 +1,5 @@
 import Foundation
-#if os(macOS)
+#if canImport(UserNotifications)
 import UserNotifications
 #endif
 
@@ -10,6 +10,7 @@ public enum ScheduledTaskPreset: String, CaseIterable, Identifiable, Sendable {
     case weekdayInboxTriage
     case weeklyInvoicesAudit
     case hourlyUrgentWorkCheck
+    case nightlyMemoryConsolidation
 
     public var id: String { rawValue }
 
@@ -19,6 +20,7 @@ public enum ScheduledTaskPreset: String, CaseIterable, Identifiable, Sendable {
         case .weekdayInboxTriage: return "Weekday Inbox Triage"
         case .weeklyInvoicesAudit: return "Weekly Bills & Invoices Audit"
         case .hourlyUrgentWorkCheck: return "Hourly Urgent Email Check"
+        case .nightlyMemoryConsolidation: return "Nightly Memory Consolidation (Dreaming)"
         }
     }
 
@@ -28,6 +30,7 @@ public enum ScheduledTaskPreset: String, CaseIterable, Identifiable, Sendable {
         case .weekdayInboxTriage: return "Weekdays 08:30 · Mail Bot · All Gmail Accounts"
         case .weeklyInvoicesAudit: return "Mondays 09:00 · Mail Bot · Invoices & Receipts"
         case .hourlyUrgentWorkCheck: return "Every 60 min · Mail Bot · Unread Urgent Check"
+        case .nightlyMemoryConsolidation: return "Daily 02:00 · General Bot · Distill Memory on minillm"
         }
     }
 
@@ -37,6 +40,7 @@ public enum ScheduledTaskPreset: String, CaseIterable, Identifiable, Sendable {
         case .weekdayInboxTriage: return "envelope.badge.fill"
         case .weeklyInvoicesAudit: return "doc.text.magnifyingglass"
         case .hourlyUrgentWorkCheck: return "bell.badge.fill"
+        case .nightlyMemoryConsolidation: return "moon.stars.fill"
         }
     }
 
@@ -90,11 +94,23 @@ public enum ScheduledTaskPreset: String, CaseIterable, Identifiable, Sendable {
                 notifyOnCompletion: true,
                 runMissedOnLaunch: false
             )
+        case .nightlyMemoryConsolidation:
+            return ScheduledTask(
+                name: "Nightly Memory Consolidation",
+                botID: BotConfig.generalBotID,
+                prompt: "[EMERALD_MEMORY_CONSOLIDATION] Consolidate recent conversations into concise plain-Markdown durable memory across bots without duplicating or inventing facts.",
+                schedule: TaskSchedule(kind: .daily, hour: 2, minute: 0),
+                isEnabled: true,
+                toolPolicy: .readOnlyAutoApprove,
+                deliveryMode: .dedicatedConversation,
+                notifyOnCompletion: false,
+                runMissedOnLaunch: false
+            )
         }
     }
 }
 
-// MARK: - Safe macOS Local Notification Helper
+// MARK: - Safe Local Notification Helper (macOS & iOS)
 
 public enum EmeraldNotificationHelper {
     private static var isRunningInsideAppBundle: Bool {
@@ -102,14 +118,14 @@ public enum EmeraldNotificationHelper {
     }
 
     public static func requestAuthorizationIfNeeded() {
-        #if os(macOS)
+        #if canImport(UserNotifications)
         guard isRunningInsideAppBundle else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
         #endif
     }
 
     public static func postCompletionNotification(title: String, body: String) {
-        #if os(macOS)
+        #if canImport(UserNotifications)
         guard isRunningInsideAppBundle else { return }
         let content = UNMutableNotificationContent()
         content.title = title
@@ -186,10 +202,16 @@ extension AppState {
 
     public func saveScheduledTasks() {
         try? schedulerStore.saveTasks(scheduledTasks)
+        if !isApplyingRemoteSync {
+            scheduleDebouncedSync()
+        }
     }
 
     public func saveScheduledTaskRuns() {
         try? schedulerStore.saveRunHistory(scheduledTaskRuns)
+        if !isApplyingRemoteSync {
+            scheduleDebouncedSync()
+        }
     }
 
     @discardableResult
@@ -213,12 +235,14 @@ extension AppState {
         } else {
             scheduledTasks.insert(updated, at: 0)
         }
+        store.touchScheduledTaskUpdatedAt(id: updated.id)
         saveScheduledTasks()
         return updated
     }
 
     public func deleteScheduledTask(id: UUID) {
         scheduledTasks.removeAll { $0.id == id }
+        store.recordTombstone(id: id.uuidString, kind: .scheduledTask)
         saveScheduledTasks()
     }
 
@@ -237,10 +261,15 @@ extension AppState {
         } else {
             scheduledTasks[idx].nextRunAt = nil
         }
+        store.touchScheduledTaskUpdatedAt(id: id)
         saveScheduledTasks()
     }
 
     public func clearScheduledTaskRunHistory() {
+        let now = Date()
+        for run in scheduledTaskRuns {
+            store.recordTombstone(id: run.id.uuidString, kind: .scheduledRun, deletedAt: now)
+        }
         scheduledTaskRuns.removeAll()
         saveScheduledTaskRuns()
     }
@@ -326,6 +355,48 @@ extension AppState {
         )
         scheduledTaskRuns.insert(runRecord, at: 0)
         saveScheduledTaskRuns()
+
+        // Special handling for Nightly Memory Consolidation ("Dreaming") scheduled task
+        if taskSnapshot.prompt.contains("[EMERALD_MEMORY_CONSOLIDATION]") {
+            let consolidationResult = await runMemoryConsolidationNow(for: nil)
+            let finishedAt = Date()
+            switch consolidationResult {
+            case .success(let summary):
+                runRecord.status = .succeeded
+                runRecord.finishedAt = finishedAt
+                runRecord.modelUsed = settings.activeProfile.selectedModel
+                runRecord.summary = summary
+                appendMessageToConversation(
+                    ChatMessage(role: .assistant, content: summary, modelUsed: runRecord.modelUsed),
+                    conversationID: convID
+                )
+                persistConversationByID(convID)
+                updateTaskAfterRun(
+                    taskID: id,
+                    finishedAt: finishedAt,
+                    status: .succeeded,
+                    summary: summary,
+                    dedicatedConvID: taskSnapshot.deliveryMode == .dedicatedConversation ? convID : nil
+                )
+            case .failure(let err):
+                runRecord.status = .failed
+                runRecord.finishedAt = finishedAt
+                runRecord.errorMessage = err.localizedDescription
+                runRecord.summary = "Failed: \(err.localizedDescription)"
+                updateTaskAfterRun(
+                    taskID: id,
+                    finishedAt: finishedAt,
+                    status: .failed,
+                    summary: runRecord.summary,
+                    dedicatedConvID: taskSnapshot.deliveryMode == .dedicatedConversation ? convID : nil
+                )
+            }
+            if let rIdx = scheduledTaskRuns.firstIndex(where: { $0.id == runRecord.id }) {
+                scheduledTaskRuns[rIdx] = runRecord
+            }
+            saveScheduledTaskRuns()
+            return
+        }
 
         // Append scheduled prompt message into the target conversation
         let promptMsg = ChatMessage(
@@ -448,6 +519,7 @@ extension AppState {
                 lastRunAt: finishedAt
             )
         }
+        store.touchScheduledTaskUpdatedAt(id: taskID, date: finishedAt)
         saveScheduledTasks()
     }
 
@@ -484,25 +556,60 @@ extension AppState {
         return baseTools.filter { isToolAllowedUnattended($0, policy: task.toolPolicy) }
     }
 
-    public func isToolAllowedUnattended(_ tool: MCPTool, policy: ScheduledTaskToolPolicy) -> Bool {
+    public func isToolAllowedUnattended(
+        _ tool: MCPTool,
+        policy: ScheduledTaskToolPolicy,
+        argumentsJSON: String = "{}"
+    ) -> Bool {
+        if tool.serverName == ResearchSubagent.virtualServerName && tool.name == ResearchSubagent.virtualToolName {
+            return settings.enableResearchSubagent
+        }
+
+        let eval = ToolPermissionEngine.evaluate(
+            serverName: tool.serverName,
+            toolName: tool.name,
+            argumentsJSON: argumentsJSON,
+            context: .scheduled,
+            rules: settings.toolPermissionRules
+        )
+
         switch policy {
         case .allowAllBotTools:
+            // Honor explicit argument-scoped regex deny rules even under allowAllBotTools
+            if let matched = eval.matchedRule,
+               let regex = matched.argumentRegex,
+               !regex.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               eval.action == .deny {
+                return false
+            }
             return true
         case .allowDraftsAndReadOnly:
+            if eval.matchedRule != nil && eval.action == .deny {
+                return false
+            }
             if tool.serverName == BotConfig.gmailMCPServerName {
                 return BotGmailAccess.readOnlyToolNames.contains(tool.name) || tool.name == "create_gmail_draft"
             }
             if tool.serverName == BotConfig.starlingMCPServerName {
                 return tool.name != "manage_bill_rules"
             }
+            if eval.matchedRule != nil && eval.action == .allow {
+                return true
+            }
             let key = AppSettings.toolPermissionKey(serverName: tool.serverName, toolName: tool.name)
             return settings.alwaysAllowedTools.contains(key)
         case .readOnlyAutoApprove:
+            if eval.matchedRule != nil && eval.action == .deny {
+                return false
+            }
             if tool.serverName == BotConfig.gmailMCPServerName {
                 return BotGmailAccess.readOnlyToolNames.contains(tool.name)
             }
             if tool.serverName == BotConfig.starlingMCPServerName {
                 return tool.name != "manage_bill_rules"
+            }
+            if eval.matchedRule != nil && eval.action == .allow {
+                return ResearchSubagent.isReadOnlyTool(tool)
             }
             let key = AppSettings.toolPermissionKey(serverName: tool.serverName, toolName: tool.name)
             return settings.alwaysAllowedTools.contains(key)
@@ -603,6 +710,13 @@ extension AppState {
             appendMessageToConversation(assistantMsg, conversationID: conversationID)
 
             let apiKey = resolvedAPIKey(for: profile)
+            let preparedMessages = await prepareMessagesForRequest(
+                systemPrompt: systemPrompt,
+                messages: conv.messages,
+                profile: profile,
+                apiKey: apiKey,
+                model: model
+            )
             var completedToolCalls: [StreamedToolCall] = []
             var receivedOutput = false
             var streamError: Error?
@@ -612,7 +726,7 @@ extension AppState {
                 apiKey: apiKey,
                 model: model,
                 systemPrompt: systemPrompt,
-                messages: conv.messages,
+                messages: preparedMessages,
                 tools: tools,
                 generation: generation,
                 requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil
@@ -661,6 +775,7 @@ extension AppState {
             persistConversationByID(conversationID)
 
             if completedToolCalls.isEmpty {
+                extractAndMergeTodosIfAny(from: lastAssistantText, botID: task.botID, conversationID: conversationID)
                 return .succeeded(
                     summary: Self.extractRunSummary(from: lastAssistantText),
                     modelUsed: displayModel,
@@ -672,8 +787,14 @@ extension AppState {
             let activeConv = conversations.first(where: { $0.id == conversationID })
             for (tcIdx, record) in records.enumerated() {
                 totalToolCalls += 1
-                let toolObj = mcpManager.tool(forQualifiedName: record.qualifiedName)
-                let permitted = toolObj.map { isToolAllowedUnattended($0, policy: task.toolPolicy) } ?? (task.toolPolicy == .allowAllBotTools)
+                let isVirtualSubagent = record.serverName == ResearchSubagent.virtualServerName
+                    && record.toolName == ResearchSubagent.virtualToolName
+                let toolObj = isVirtualSubagent
+                    ? ResearchSubagent.virtualMCPTool()
+                    : mcpManager.tool(forQualifiedName: record.qualifiedName)
+                let permitted = toolObj.map {
+                    isToolAllowedUnattended($0, policy: task.toolPolicy, argumentsJSON: record.argumentsJSON)
+                } ?? (task.toolPolicy == .allowAllBotTools)
 
                 guard permitted else {
                     let blockedText = "Tool '\(record.toolName)' blocked by scheduled task safety policy (\(task.toolPolicy.displayName))."
@@ -695,23 +816,36 @@ extension AppState {
 
                 let start = Date()
                 do {
-                    let scopedArgs = scopedToolArgumentsJSON(for: record, conversation: activeConv)
-                    let result = try await mcpManager.callTool(
-                        serverName: record.serverName,
-                        toolName: record.toolName,
-                        argumentsJSON: scopedArgs
+                    let rawText: String
+                    let isErrorFlag: Bool
+                    if isVirtualSubagent {
+                        rawText = try await executeResearchSubagentToolCall(record: record, conversation: activeConv)
+                        isErrorFlag = false
+                    } else {
+                        let scopedArgs = scopedToolArgumentsJSON(for: record, conversation: activeConv)
+                        let result = try await mcpManager.callTool(
+                            serverName: record.serverName,
+                            toolName: record.toolName,
+                            argumentsJSON: scopedArgs
+                        )
+                        rawText = result.text
+                        isErrorFlag = result.isError
+                    }
+                    let trimmedText = ContextCompactor.trimToolOutput(
+                        rawText.isEmpty ? "(empty tool result)" : rawText,
+                        maxChars: settings.contextBudget.maxToolResultChars
                     )
                     let elapsed = Date().timeIntervalSince(start) * 1000.0
                     updateToolCallByID(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
-                        tc.status = result.isError ? .failed : .completed
-                        tc.resultText = result.text
-                        tc.isError = result.isError
+                        tc.status = isErrorFlag ? .failed : .completed
+                        tc.resultText = trimmedText
+                        tc.isError = isErrorFlag
                         tc.durationMs = elapsed
                     }
                     appendMessageToConversation(
                         ChatMessage(
                             role: .tool,
-                            content: result.text.isEmpty ? "(empty tool result)" : result.text,
+                            content: trimmedText,
                             toolCallID: record.id,
                             toolName: record.qualifiedName
                         ),

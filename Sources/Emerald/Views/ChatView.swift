@@ -105,24 +105,34 @@ struct ChatView: View {
         let needsGmailSetup = isMail && authorizedGmail.isEmpty
 
         return ScrollView {
-            VStack(spacing: 20) {
-                Spacer(minLength: 40)
-
-                ZStack {
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.emeraldAccent, Color.emeraldAccent.opacity(0.65)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
+            ZStack(alignment: .top) {
+                if appState.settings.enableMetalShaders {
+                    let auraMode: EmeraldShaderVisualMode = appState.activeRelayJobStatusText != nil
+                        ? .relaying
+                        : (appState.isGenerating ? .streaming : .idle)
+                    EmeraldAmbientAuraView(mode: auraMode, enabled: appState.settings.enableMetalShaders)
+                        .frame(maxWidth: 680)
+                        .frame(height: 260)
+                        .mask(
+                            RadialGradient(
+                                colors: [.white, .white.opacity(0.65), .clear],
+                                center: .center,
+                                startRadius: 20,
+                                endRadius: 300
                             )
                         )
-                        .frame(width: 56, height: 56)
-                        .shadow(color: Color.emeraldAccent.opacity(0.3), radius: 12, y: 4)
-                    Image(systemName: bot.iconName)
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(.white)
+                        .allowsHitTesting(false)
                 }
+
+                VStack(spacing: 20) {
+                    Spacer(minLength: 40)
+
+                    EmeraldGemEmblemView(
+                        systemImage: bot.iconName,
+                        size: 62,
+                        isActive: appState.isGenerating || appState.activeRelayJobStatusText != nil,
+                        enabled: appState.settings.enableMetalShaders
+                    )
 
                 VStack(spacing: 6) {
                     Text(isBanking ? "Emerald Banking" : (isMail ? "Emerald Mail" : bot.name))
@@ -230,6 +240,7 @@ struct ChatView: View {
             }
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity)
+            }
         }
         .onAppear {
             installStarterHotkeyMonitor()

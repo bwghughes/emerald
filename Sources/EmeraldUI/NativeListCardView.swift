@@ -183,6 +183,7 @@ public struct NativeChecklistCardView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 7)
             .background(Color.primary.opacity(0.035))
+            .emeraldLiquidSheen(cornerRadius: 0, intensity: 0.22)
 
             Divider().opacity(0.55)
 
@@ -270,6 +271,7 @@ public struct NativeCalloutCardView: View {
         .padding(.vertical, 11)
         .background(st.tint.opacity(0.08))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .emeraldLiquidSheen(cornerRadius: 10, intensity: 0.22)
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(st.tint.opacity(0.24), lineWidth: 1)

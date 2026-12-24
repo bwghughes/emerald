@@ -16,6 +16,7 @@ struct EmeraldApp: App {
         WindowGroup {
             MainView()
                 .environment(appState)
+                .environment(\.emeraldMetalShadersEnabled, appState.settings.enableMetalShaders)
                 .tint(Color.emeraldAccent)
                 .frame(minWidth: 820, minHeight: 560)
                 .onAppear {
@@ -80,6 +81,7 @@ struct EmeraldApp: App {
         Settings {
             SettingsView()
                 .environment(appState)
+                .environment(\.emeraldMetalShadersEnabled, appState.settings.enableMetalShaders)
                 .tint(Color.emeraldAccent)
         }
     }

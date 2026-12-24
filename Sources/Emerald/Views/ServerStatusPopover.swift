@@ -22,11 +22,31 @@ struct ServerStatusPillButton: View {
             .padding(.vertical, 4)
             .background(Color.primary.opacity(0.06))
             .clipShape(Capsule())
+            .emeraldIridescentBorder(
+                cornerRadius: 12,
+                lineWidth: 1.4,
+                isActive: isStatusActive,
+                enabled: appState.settings.enableMetalShaders
+            )
         }
         .buttonStyle(.plain)
         .popover(isPresented: $showPopover, arrowEdge: .bottom) {
             ServerStatusPopoverView()
         }
+    }
+
+    private var isStatusActive: Bool {
+        if appState.isGenerating || appState.activeRelayJobStatusText != nil {
+            return true
+        }
+        if appState.settings.syncConfig.hostRelayMode == .macMiniHost {
+            return true
+        }
+        if case .minillmOnline(let status) = appState.telemetryState {
+            return (status.scheduler?.slotsActive ?? 0) > 0
+                || (status.state?.lowercased() != "idle" && status.state != nil)
+        }
+        return false
     }
 
     private var dotColor: Color {

@@ -5,3 +5,5 @@
 /dist
 xcuserdata/
 *.xcuserdatad
+CloudflareSyncWorker/node_modules/
+CloudflareSyncWorker/.wrangler/

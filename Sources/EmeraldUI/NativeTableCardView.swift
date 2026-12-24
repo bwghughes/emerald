@@ -140,6 +140,7 @@ public struct NativeTableCardView: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(Color.primary.opacity(0.035))
+        .emeraldLiquidSheen(cornerRadius: 0, intensity: 0.24)
     }
 
     private var headerCaption: String {
@@ -187,6 +188,7 @@ public struct NativeTableCardView: View {
                         : Color.primary.opacity(0.03)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .emeraldLiquidSheen(cornerRadius: 9, intensity: isEmphasized ? 0.34 : 0.18)
                 .overlay(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .strokeBorder(

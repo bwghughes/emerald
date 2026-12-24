@@ -3,6 +3,7 @@ import EmeraldCore
 
 struct ChatInspectorView: View {
     @Environment(AppState.self) private var appState
+    @State private var isCompacting: Bool = false
 
     var body: some View {
         if let conv = appState.selectedConversation {
@@ -128,6 +129,55 @@ struct ChatInspectorView: View {
                             ))
                             .textFieldStyle(.roundedBorder)
                             .frame(width: 90)
+                        }
+                    }
+
+                    Divider()
+
+                    // Context Window & Compaction
+                    VStack(alignment: .leading, spacing: 8) {
+                        let sysPrompt = appState.effectiveSystemPrompt(for: conv)
+                        let estTokens = ContextCompactor.estimateTokens(systemPrompt: sysPrompt, messages: conv.messages)
+                        let ctxWindow = ContextCompactor.effectiveContextWindow(
+                            telemetry: appState.telemetryState,
+                            fallback: appState.settings.contextBudget.defaultContextWindowTokens
+                        )
+
+                        HStack {
+                            Text("Context Window")
+                                .font(.headline)
+                            Spacer()
+                            Text("~\(estTokens) / \(ctxWindow)")
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+
+                        ProgressView(value: min(1.0, Double(estTokens) / Double(max(1, ctxWindow))))
+                            .tint(Double(estTokens) / Double(max(1, ctxWindow)) >= appState.settings.contextBudget.compactTriggerRatio ? .orange : Color.emeraldAccent)
+
+                        Button {
+                            isCompacting = true
+                            Task {
+                                await appState.compactSelectedConversationNow()
+                                isCompacting = false
+                            }
+                        } label: {
+                            if isCompacting {
+                                HStack(spacing: 6) {
+                                    ProgressView().controlSize(.small)
+                                    Text("Compacting Context...")
+                                }
+                            } else {
+                                Label("Compact Context Now", systemImage: "arrow.down.right.and.arrow.up.left")
+                            }
+                        }
+                        .controlSize(.small)
+                        .disabled(isCompacting || appState.isGenerating || conv.messages.count <= 2)
+
+                        if let summary = appState.lastCompactionSummary {
+                            Text(summary)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
                         }
                     }
 

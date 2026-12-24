@@ -37,6 +37,16 @@ struct SettingsView: View {
                     Label("Prompts & Defaults", systemImage: "text.bubble")
                 }
 
+            AgentBrainSettingsView()
+                .tabItem {
+                    Label("Agent Brain", systemImage: "brain.head.profile")
+                }
+
+            SyncSettingsView()
+                .tabItem {
+                    Label("Sync", systemImage: "icloud.and.arrow.up.fill")
+                }
+
             GeneralSettingsView()
                 .tabItem {
                     Label("General", systemImage: "gearshape")
@@ -70,6 +80,19 @@ struct GeneralSettingsView: View {
                     }
                 ))
                 .disabled(!appState.settings.showThinkingBlocks)
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Toggle("Enable Metal GPU shaders & visual effects", isOn: Binding(
+                        get: { appState.settings.enableMetalShaders },
+                        set: {
+                            appState.settings.enableMetalShaders = $0
+                            appState.saveSettings()
+                        }
+                    ))
+                    Text("macOS Reduce Motion accessibility settings are always respected.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
 
             Section("Live Telemetry") {

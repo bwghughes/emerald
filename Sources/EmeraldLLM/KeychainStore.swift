@@ -1,9 +1,12 @@
 import Foundation
 import Security
 
-/// Device-only macOS Keychain secret storage (no iCloud sync, never logged or written to JSON).
+/// Device-only Keychain secret storage for macOS & iOS (no iCloud sync, never logged or written to JSON).
 public enum KeychainStore {
     private static let service = "com.emerald.chat.secrets"
+
+    public static let syncBearerTokenAccount = "cloudflare-sync-bearer-token"
+    public static let syncEncryptionPassphraseAccount = "cloudflare-sync-encryption-passphrase"
 
     public static func starlingTokenKey(for botID: UUID) -> String {
         "starling-pat-\(botID.uuidString)"
