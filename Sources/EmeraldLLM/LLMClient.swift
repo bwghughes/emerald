@@ -6,6 +6,7 @@ import EmeraldMCP
 public enum LLMClientError: LocalizedError, Sendable {
     case invalidURL(String)
     case httpError(statusCode: Int, body: String)
+    case clsSpillCapacityExceeded(message: String, metrics: CLSMetrics?)
     case decodingError(String)
     case localNetworkBlocked(host: String)
     case cancelled
@@ -20,6 +21,12 @@ public enum LLMClientError: LocalizedError, Sendable {
                 return "Server returned HTTP \(code)"
             }
             return "Server returned HTTP \(code): \(trimmed.prefix(400))"
+        case .clsSpillCapacityExceeded(let message, _):
+            let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty {
+                return "Context exceeded CLS-v2 capacity (HTTP 422 fail-closed spill)."
+            }
+            return trimmed
         case .decodingError(let msg):
             return "Failed to decode server response: \(msg)"
         case .localNetworkBlocked(let host):
@@ -106,6 +113,7 @@ struct ChatCompletionRequest: Encodable, Sendable {
     var topP: Double?
     var maxTokens: Int?
     var tools: [ToolDefinitionPayload]?
+    var clsMode: String?
 
     enum CodingKeys: String, CodingKey {
         case model
@@ -116,6 +124,7 @@ struct ChatCompletionRequest: Encodable, Sendable {
         case topP = "top_p"
         case maxTokens = "max_tokens"
         case tools
+        case clsMode = "cls_mode"
     }
 }
 
@@ -194,6 +203,7 @@ struct ChatCompletionChunk: Decodable, Sendable {
         var predictedMs: Double?
         var predictedPerSecond: Double?
         var reusedTokens: Int?
+        var cls: CLSMetrics?
 
         enum CodingKeys: String, CodingKey {
             case promptN = "prompt_n"
@@ -203,6 +213,7 @@ struct ChatCompletionChunk: Decodable, Sendable {
             case predictedMs = "predicted_ms"
             case predictedPerSecond = "predicted_per_second"
             case reusedTokens = "reused_tokens"
+            case cls
         }
     }
 
@@ -306,6 +317,9 @@ public struct SSEStreamAccumulator: Sendable {
                 }
                 if m.cachedTokens == nil, let reused = t.reusedTokens {
                     m.cachedTokens = reused
+                }
+                if let cls = t.cls {
+                    m.cls = cls
                 }
             }
             metrics = m
@@ -473,6 +487,143 @@ public final class LLMClient: Sendable {
         }
     }
 
+    // MARK: - Request Construction & Error Parsing
+
+    private struct CLSSpillErrorEnvelope: Decodable {
+        struct ErrorDetail: Decodable {
+            var type: String?
+            var code: String?
+            var message: String?
+            var cls: CLSMetrics?
+        }
+        var error: ErrorDetail?
+    }
+
+    /// Classifies HTTP error responses, parsing `minillm`'s fail-closed HTTP 422
+    /// `cls_spill_capacity_exceeded` payload into `.clsSpillCapacityExceeded`.
+    public static func parseHTTPError(statusCode: Int, body: String) -> LLMClientError {
+        if statusCode == 422,
+           let data = body.data(using: .utf8),
+           let envelope = try? JSONDecoder().decode(CLSSpillErrorEnvelope.self, from: data),
+           let detail = envelope.error,
+           (detail.code == "cls_spill_capacity_exceeded" || detail.type == "cls_spill_capacity_exceeded") {
+            let message = detail.message ?? "CLS-v2 fail-closed spill boundary triggered."
+            return .clsSpillCapacityExceeded(message: message, metrics: detail.cls)
+        }
+        return .httpError(statusCode: statusCode, body: body)
+    }
+
+    /// Builds the `POST /v1/chat/completions` `URLRequest`, attaching `X-Session-Id` and optional
+    /// `"cls_mode"` strictly for `minillm` / local OpenAI-compatible endpoints (omitting both for cloud endpoints).
+    public func buildChatCompletionURLRequest(
+        profile: EndpointProfile,
+        apiKeyOverride: String? = nil,
+        model: String,
+        systemPrompt: String,
+        messages: [ChatMessage],
+        tools: [MCPTool],
+        generation: GenerationParameters,
+        requestTimeoutSeconds: Double? = nil,
+        sessionID: String? = nil,
+        clsMode: String? = nil
+    ) throws -> URLRequest {
+        guard let url = EndpointURLNormalizer.chatCompletionsURL(baseURL: profile.baseURL) else {
+            throw LLMClientError.invalidURL(profile.baseURL)
+        }
+
+        var payloadMessages: [ChatCompletionRequest.MessagePayload] = []
+        let trimmedSys = systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmedSys.isEmpty {
+            payloadMessages.append(.init(role: "system", content: trimmedSys))
+        }
+
+        for msg in messages {
+            switch msg.role {
+            case .system:
+                payloadMessages.append(.init(role: "system", content: msg.content))
+            case .user:
+                payloadMessages.append(.init(role: "user", content: msg.effectiveUserContentForModel))
+            case .assistant:
+                let tcPayloads: [ChatCompletionRequest.MessagePayload.ToolCallPayload]? = msg.toolCalls.isEmpty
+                    ? nil
+                    : msg.toolCalls.map { tc in
+                        .init(
+                            id: tc.id,
+                            function: .init(name: tc.qualifiedName, arguments: tc.argumentsJSON)
+                        )
+                    }
+                payloadMessages.append(.init(
+                    role: "assistant",
+                    content: msg.content.isEmpty && tcPayloads != nil ? nil : msg.content,
+                    toolCalls: tcPayloads
+                ))
+            case .tool:
+                payloadMessages.append(.init(
+                    role: "tool",
+                    content: msg.content,
+                    toolCallID: msg.toolCallID,
+                    name: msg.toolName
+                ))
+            }
+        }
+
+        let toolPayloads: [ChatCompletionRequest.ToolDefinitionPayload]? = tools.isEmpty
+            ? nil
+            : tools.map { tool in
+                let schema: JSONValue
+                if case .object = tool.inputSchema {
+                    schema = tool.inputSchema
+                } else {
+                    schema = .object(["type": .string("object"), "properties": .object([:])])
+                }
+                return .init(
+                    function: .init(
+                        name: tool.qualifiedName,
+                        description: "[\(tool.serverName)] \(tool.description)",
+                        parameters: schema
+                    )
+                )
+            }
+
+        let supportsMinillm = profile.supportsMinillmExtensions
+        let effectiveCLSMode: String? = {
+            guard supportsMinillm,
+                  let raw = clsMode?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !raw.isEmpty else {
+                return nil
+            }
+            return raw
+        }()
+
+        let body = ChatCompletionRequest(
+            model: model,
+            messages: payloadMessages,
+            stream: true,
+            streamOptions: .init(includeUsage: true),
+            temperature: generation.temperature,
+            topP: generation.topP,
+            maxTokens: generation.maxTokens,
+            tools: toolPayloads,
+            clsMode: effectiveCLSMode
+        )
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        if supportsMinillm,
+           let trimmedSession = sessionID?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !trimmedSession.isEmpty {
+            req.setValue(trimmedSession, forHTTPHeaderField: "X-Session-Id")
+        }
+        if let timeout = requestTimeoutSeconds {
+            req.timeoutInterval = timeout
+        }
+        applyAuth(to: &req, apiKey: apiKeyOverride ?? profile.apiKey)
+        req.httpBody = try JSONEncoder().encode(body)
+        return req
+    }
+
     // MARK: - Stream Chat Completion
 
     public func streamChatCompletion(
@@ -483,89 +634,28 @@ public final class LLMClient: Sendable {
         messages: [ChatMessage],
         tools: [MCPTool],
         generation: GenerationParameters,
-        requestTimeoutSeconds: Double? = nil
+        requestTimeoutSeconds: Double? = nil,
+        sessionID: String? = nil,
+        clsMode: String? = nil
     ) -> AsyncThrowingStream<LLMStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             let task = Task {
                 do {
-                    guard let url = EndpointURLNormalizer.chatCompletionsURL(baseURL: profile.baseURL) else {
+                    let req = try buildChatCompletionURLRequest(
+                        profile: profile,
+                        apiKeyOverride: apiKeyOverride,
+                        model: model,
+                        systemPrompt: systemPrompt,
+                        messages: messages,
+                        tools: tools,
+                        generation: generation,
+                        requestTimeoutSeconds: requestTimeoutSeconds,
+                        sessionID: sessionID,
+                        clsMode: clsMode
+                    )
+                    guard let url = req.url else {
                         throw LLMClientError.invalidURL(profile.baseURL)
                     }
-
-                    var payloadMessages: [ChatCompletionRequest.MessagePayload] = []
-                    let trimmedSys = systemPrompt.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !trimmedSys.isEmpty {
-                        payloadMessages.append(.init(role: "system", content: trimmedSys))
-                    }
-
-                    for msg in messages {
-                        switch msg.role {
-                        case .system:
-                            payloadMessages.append(.init(role: "system", content: msg.content))
-                        case .user:
-                            payloadMessages.append(.init(role: "user", content: msg.effectiveUserContentForModel))
-                        case .assistant:
-                            let tcPayloads: [ChatCompletionRequest.MessagePayload.ToolCallPayload]? = msg.toolCalls.isEmpty
-                                ? nil
-                                : msg.toolCalls.map { tc in
-                                    .init(
-                                        id: tc.id,
-                                        function: .init(name: tc.qualifiedName, arguments: tc.argumentsJSON)
-                                    )
-                                }
-                            payloadMessages.append(.init(
-                                role: "assistant",
-                                content: msg.content.isEmpty && tcPayloads != nil ? nil : msg.content,
-                                toolCalls: tcPayloads
-                            ))
-                        case .tool:
-                            payloadMessages.append(.init(
-                                role: "tool",
-                                content: msg.content,
-                                toolCallID: msg.toolCallID,
-                                name: msg.toolName
-                            ))
-                        }
-                    }
-
-                    let toolPayloads: [ChatCompletionRequest.ToolDefinitionPayload]? = tools.isEmpty
-                        ? nil
-                        : tools.map { tool in
-                            let schema: JSONValue
-                            if case .object = tool.inputSchema {
-                                schema = tool.inputSchema
-                            } else {
-                                schema = .object(["type": .string("object"), "properties": .object([:])])
-                            }
-                            return .init(
-                                function: .init(
-                                    name: tool.qualifiedName,
-                                    description: "[\(tool.serverName)] \(tool.description)",
-                                    parameters: schema
-                                )
-                            )
-                        }
-
-                    let body = ChatCompletionRequest(
-                        model: model,
-                        messages: payloadMessages,
-                        stream: true,
-                        streamOptions: .init(includeUsage: true),
-                        temperature: generation.temperature,
-                        topP: generation.topP,
-                        maxTokens: generation.maxTokens,
-                        tools: toolPayloads
-                    )
-
-                    var req = URLRequest(url: url)
-                    req.httpMethod = "POST"
-                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-                    req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-                    if let timeout = requestTimeoutSeconds {
-                        req.timeoutInterval = timeout
-                    }
-                    applyAuth(to: &req, apiKey: apiKeyOverride ?? profile.apiKey)
-                    req.httpBody = try JSONEncoder().encode(body)
 
                     let bytes: URLSession.AsyncBytes
                     let response: URLResponse
@@ -585,7 +675,7 @@ public final class LLMClient: Sendable {
                             if errorBytes.count > 16_384 { break }
                         }
                         let errorBody = String(bytes: errorBytes, encoding: .utf8) ?? ""
-                        throw LLMClientError.httpError(statusCode: http.statusCode, body: errorBody)
+                        throw Self.parseHTTPError(statusCode: http.statusCode, body: errorBody)
                     }
 
                     var accumulator = SSEStreamAccumulator()

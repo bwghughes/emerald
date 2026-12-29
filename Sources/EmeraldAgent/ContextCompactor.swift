@@ -115,6 +115,25 @@ public enum ContextCompactor {
         return fallback > 0 ? fallback : ContextBudgetConfig().defaultContextWindowTokens
     }
 
+    /// Returns a CLS-aware budget configuration when `minillm` is online with Hybrid CLS-v2 active
+    /// (`mode == "auto"` or `"force"`): relaxes `maxToolResultChars` (at least 16,000 chars so
+    /// Gmail threads & Starling dumps reach CLS-v2 intact) and raises `compactTriggerRatio`
+    /// (at least 0.90, relying on fail-closed HTTP 422 recovery if capacity is exceeded).
+    /// Non-CLS and cloud endpoints return `base` unchanged.
+    public static func effectiveBudgetConfig(
+        for telemetry: ServerTelemetryState,
+        base: ContextBudgetConfig
+    ) -> ContextBudgetConfig {
+        guard case .minillmOnline(let status) = telemetry,
+              status.cls?.isActive == true else {
+            return base
+        }
+        var adjusted = base
+        adjusted.maxToolResultChars = max(base.maxToolResultChars, 16_000)
+        adjusted.compactTriggerRatio = max(base.compactTriggerRatio, 0.90)
+        return adjusted
+    }
+
     /// Trims verbose MCP JSON or Markdown tool outputs while preserving both head and tail
     /// and inserting a line-count / omitted-character marker.
     public static func trimToolOutput(_ text: String, maxChars: Int) -> String {
@@ -169,7 +188,8 @@ public enum ContextCompactor {
         return estimated >= threshold
     }
 
-    /// Compacts older turns when the conversation exceeds the configured budget threshold,
+    /// Compacts older turns when the conversation exceeds the configured budget threshold (or whenever
+    /// `force == true`, e.g. manual compaction or HTTP 422 `cls_spill_capacity_exceeded` recovery),
     /// trimming verbose tool outputs, summarizing older turns via an optional LLM `summarizer`
     /// with deterministic extractive fallback, keeping recent turns intact, and prepending a
     /// clean `[Compacted Conversation Summary]` system context message.
@@ -178,16 +198,21 @@ public enum ContextCompactor {
         messages: [ChatMessage],
         contextWindowTokens: Int,
         config: ContextBudgetConfig,
+        force: Bool = false,
         summarizer: (@Sendable (String) async throws -> String)? = nil
     ) async -> CompactionResult {
         let tokensBefore = estimateTokens(systemPrompt: systemPrompt, messages: messages)
 
-        guard needsCompaction(
-            systemPrompt: systemPrompt,
-            messages: messages,
-            contextWindowTokens: contextWindowTokens,
-            config: config
-        ) else {
+        let shouldCompact = force
+            ? !messages.isEmpty
+            : needsCompaction(
+                systemPrompt: systemPrompt,
+                messages: messages,
+                contextWindowTokens: contextWindowTokens,
+                config: config
+            )
+
+        guard shouldCompact else {
             return CompactionResult(
                 compactedMessages: messages,
                 summaryText: "",
@@ -198,13 +223,22 @@ public enum ContextCompactor {
             )
         }
 
-        let keepCount = max(1, config.keepRecentMessages)
+        let configuredKeep = max(1, config.keepRecentMessages)
+        let keepCount: Int = {
+            if force && messages.count <= configuredKeep && messages.count > 1 {
+                return max(1, messages.count / 2)
+            }
+            return configuredKeep
+        }()
         let splitIndex = safeSplitIndex(for: messages, keepRecent: keepCount)
 
         let older = Array(messages[..<splitIndex])
         var recent = Array(messages[splitIndex...])
 
-        let trimmedRecentCount = trimToolOutputs(in: &recent, maxChars: max(200, config.maxToolResultChars))
+        let recentMaxToolChars = force
+            ? min(max(200, config.maxToolResultChars), 4000)
+            : max(200, config.maxToolResultChars)
+        let trimmedRecentCount = trimToolOutputs(in: &recent, maxChars: recentMaxToolChars)
 
         if older.isEmpty {
             guard trimmedRecentCount > 0 else {

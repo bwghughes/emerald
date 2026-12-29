@@ -392,6 +392,13 @@ struct IOSBotEditorView: View {
         let authorizedCount = allAccounts.filter { $0.isEnabled && appState.hasGmailAuthorization(for: $0.id) }.count
 
         return Section {
+            if bot.kind == .mail || gmailEnabled {
+                streamableSSEStatusRow(
+                    serverName: BotConfig.gmailMCPServerName,
+                    serviceDisplayName: "Google Mail MCP"
+                )
+            }
+
             Toggle("Allow Google Mail Access", isOn: $gmailEnabled)
 
             if gmailEnabled {
@@ -450,8 +457,14 @@ struct IOSBotEditorView: View {
     private var starlingTokenSection: some View {
         let hasToken = appState.hasStarlingToken(for: bot.id)
         let masked = appState.starlingTokenMaskedPreview(for: bot.id)
+        let starlingServerName = bot.managedMCPServerName ?? BotConfig.starlingMCPServerName
 
         return Section {
+            streamableSSEStatusRow(
+                serverName: starlingServerName,
+                serviceDisplayName: "Starling Banking MCP"
+            )
+
             HStack(spacing: 10) {
                 Image(systemName: hasToken ? "lock.shield.fill" : "key.fill")
                     .font(.title3)
@@ -554,6 +567,47 @@ struct IOSBotEditorView: View {
                     .frame(minHeight: 130)
             }
         }
+    }
+
+    // MARK: - Streamable HTTP / SSE Live Connection Status Helper
+
+    @ViewBuilder
+    private func streamableSSEStatusRow(serverName: String, serviceDisplayName: String) -> some View {
+        let runtime = appState.mcpManager.serverState(named: serverName)
+        let isConnectedViaSSE = runtime?.config.transport == .http && runtime?.connectionState.isConnected == true
+        let isMacMiniRelay = appState.settings.syncConfig.hostRelayMode == .remoteClient
+
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: isConnectedViaSSE ? "checkmark.circle.fill" : (isMacMiniRelay ? "desktopcomputer" : "dot.radiowaves.left.and.right"))
+                .font(.body)
+                .foregroundStyle(isConnectedViaSSE || isMacMiniRelay ? Color.emeraldAccent : .orange)
+                .padding(.top, 2)
+
+            VStack(alignment: .leading, spacing: 2) {
+                if isConnectedViaSSE, let runtime {
+                    Text("Connected via Streamable HTTP / SSE (\(runtime.tools.count) tools)")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.emeraldAccent)
+                    Text("\(serviceDisplayName) is live directly on this device via the Mac mini SSE Gateway.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } else if isMacMiniRelay {
+                    Text("Routed via Mac mini Relay Mode")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(Color.emeraldAccent)
+                    Text("Or connect directly on iOS in Settings → MCP Servers → Mac mini Streamable HTTP / SSE Gateway.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("\(serviceDisplayName) not connected on iOS")
+                        .font(.subheadline.weight(.medium))
+                    Text("Connect via Settings → MCP Servers → Mac mini Streamable HTTP / SSE Gateway, or enable Mac mini Relay Mode in Cloudflare Sync.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(.vertical, 2)
     }
 
     // MARK: - Actions

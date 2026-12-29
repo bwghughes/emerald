@@ -131,7 +131,8 @@ extension AppState {
                     messages: [ChatMessage(role: .user, content: prompt)],
                     tools: [],
                     generation: GenerationParameters(temperature: 0.2, topP: 0.9, maxTokens: 1024, maxToolIterations: 1),
-                    requestTimeoutSeconds: 60
+                    requestTimeoutSeconds: 60,
+                    clsMode: "off"
                 )
                 for try await ev in stream {
                     if case .contentDelta(let d) = ev { acc += d }
@@ -229,6 +230,16 @@ extension AppState {
 
     // MARK: - Pattern #2: Context-Window Compaction
 
+    internal func effectiveContextBudgetConfig(for profile: EndpointProfile) -> ContextBudgetConfig {
+        guard profile.supportsMinillmExtensions else {
+            return settings.contextBudget
+        }
+        return ContextCompactor.effectiveBudgetConfig(
+            for: telemetryState,
+            base: settings.contextBudget
+        )
+    }
+
     public func compactSelectedConversationNow() async {
         guard let idx = selectedConversationIndex else { return }
         let conv = conversations[idx]
@@ -241,17 +252,13 @@ extension AppState {
             fallback: settings.contextBudget.defaultContextWindowTokens
         )
 
-        var forceConfig = settings.contextBudget
-        // Force compaction even if auto-compact is disabled or below threshold when user clicks "Compact Context Now"
-        forceConfig.autoCompactEnabled = true
-        forceConfig.compactTriggerRatio = 0.0
-
         let summarizer = makeCompactionSummarizer(profile: profile, apiKey: apiKey, model: model)
         let result = await ContextCompactor.compactMessages(
             systemPrompt: systemPrompt,
             messages: conv.messages,
             contextWindowTokens: ctxWindow,
-            config: forceConfig,
+            config: settings.contextBudget,
+            force: true,
             summarizer: summarizer
         )
         guard result.didCompact else {
@@ -274,16 +281,17 @@ extension AppState {
         apiKey: String,
         model: String
     ) async -> [ChatMessage] {
-        guard settings.contextBudget.autoCompactEnabled else { return messages }
+        let effectiveBudget = effectiveContextBudgetConfig(for: profile)
+        guard effectiveBudget.autoCompactEnabled else { return messages }
         let ctxWindow = ContextCompactor.effectiveContextWindow(
             telemetry: telemetryState,
-            fallback: settings.contextBudget.defaultContextWindowTokens
+            fallback: effectiveBudget.defaultContextWindowTokens
         )
         guard ContextCompactor.needsCompaction(
             systemPrompt: systemPrompt,
             messages: messages,
             contextWindowTokens: ctxWindow,
-            config: settings.contextBudget
+            config: effectiveBudget
         ) else {
             return messages
         }
@@ -293,7 +301,7 @@ extension AppState {
             systemPrompt: systemPrompt,
             messages: messages,
             contextWindowTokens: ctxWindow,
-            config: settings.contextBudget,
+            config: effectiveBudget,
             summarizer: summarizer
         )
         if result.didCompact {
@@ -303,6 +311,44 @@ extension AppState {
             return result.compactedMessages
         }
         return messages
+    }
+
+    /// Force-compacts a conversation after `minillm` triggers an HTTP 422 `cls_spill_capacity_exceeded`
+    /// fail-closed boundary, persisting the compacted history while keeping the trailing assistant shell intact.
+    internal func forceCompactForCLSSpill(
+        conversationID: UUID,
+        trailingAssistantMsgID: UUID,
+        systemPrompt: String,
+        messages: [ChatMessage],
+        profile: EndpointProfile,
+        apiKey: String,
+        model: String
+    ) async -> [ChatMessage]? {
+        let ctxWindow = ContextCompactor.effectiveContextWindow(
+            telemetry: telemetryState,
+            fallback: settings.contextBudget.defaultContextWindowTokens
+        )
+        let summarizer = makeCompactionSummarizer(profile: profile, apiKey: apiKey, model: model)
+        let result = await ContextCompactor.compactMessages(
+            systemPrompt: systemPrompt,
+            messages: messages,
+            contextWindowTokens: ctxWindow,
+            config: settings.contextBudget,
+            force: true,
+            summarizer: summarizer
+        )
+        guard result.didCompact else { return nil }
+
+        if let cIdx = conversations.firstIndex(where: { $0.id == conversationID }) {
+            let placeholder = conversations[cIdx].messages.first(where: { $0.id == trailingAssistantMsgID })
+            conversations[cIdx].messages = placeholder.map { result.compactedMessages + [$0] } ?? result.compactedMessages
+            conversations[cIdx].updatedAt = Date()
+            persistConversationByID(conversationID)
+        }
+        setLastCompactionSummary(
+            "CLS-v2 spill recovery: compacted \(result.compactedTurnCount) turns (\(result.estimatedTokensBefore) → \(result.estimatedTokensAfter) est. tokens)."
+        )
+        return result.compactedMessages
     }
 
     private func makeCompactionSummarizer(
@@ -322,7 +368,8 @@ extension AppState {
                 messages: [ChatMessage(role: .user, content: transcript)],
                 tools: [],
                 generation: GenerationParameters(temperature: 0.2, topP: 0.9, maxTokens: 512, maxToolIterations: 1),
-                requestTimeoutSeconds: 20
+                requestTimeoutSeconds: 20,
+                clsMode: "off"
             )
             for try await ev in stream {
                 if case .contentDelta(let d) = ev {
@@ -795,7 +842,7 @@ extension AppState {
             let tools = effectiveTools(for: conv)
             let systemPrompt = effectiveSystemPrompt(for: conv)
             let apiKey = resolvedAPIKey(for: profile)
-            let preparedMessages = await prepareMessagesForRequest(
+            var preparedMessages = await prepareMessagesForRequest(
                 systemPrompt: systemPrompt,
                 messages: conv.messages,
                 profile: profile,
@@ -832,43 +879,69 @@ extension AppState {
                     streamError = error
                 }
             } else {
-                let stream = router.streamHTTPCompletion(
-                    profile: profile,
-                    apiKey: apiKey,
-                    model: model,
-                    systemPrompt: systemPrompt,
-                    messages: preparedMessages,
-                    tools: tools,
-                    generation: generation,
-                    requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil
-                )
-                do {
-                    for try await event in stream {
-                        switch event {
-                        case .contentDelta(let d):
-                            receivedOutput = true
-                            mutateMessageByID(assistantMsgID, in: conversationID) { $0.content += d }
-                        case .reasoningDelta(let d):
-                            receivedOutput = true
-                            mutateMessageByID(assistantMsgID, in: conversationID) { $0.reasoning += d }
-                        case .toolCallsUpdated(let calls):
-                            receivedOutput = true
-                            let recs = makeToolCallRecordsPublic(from: calls)
-                            mutateMessageByID(assistantMsgID, in: conversationID) { $0.toolCalls = recs }
-                        case .metricsUpdated(let m):
-                            mutateMessageByID(assistantMsgID, in: conversationID) { $0.metrics = m }
-                        case .finished(_, let calls, let m):
-                            completedToolCalls = calls
-                            mutateMessageByID(assistantMsgID, in: conversationID) { msg in
-                                if let m { msg.metrics = m }
-                                if !calls.isEmpty {
-                                    msg.toolCalls = self.makeToolCallRecordsPublic(from: calls)
+                var hasRetriedCLSSpill = false
+                while true {
+                    completedToolCalls = []
+                    receivedOutput = false
+                    streamError = nil
+
+                    let stream = router.streamHTTPCompletion(
+                        profile: profile,
+                        apiKey: apiKey,
+                        model: model,
+                        systemPrompt: systemPrompt,
+                        messages: preparedMessages,
+                        tools: tools,
+                        generation: generation,
+                        requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil,
+                        sessionID: conversationID.uuidString
+                    )
+                    do {
+                        for try await event in stream {
+                            switch event {
+                            case .contentDelta(let d):
+                                receivedOutput = true
+                                mutateMessageByID(assistantMsgID, in: conversationID) { $0.content += d }
+                            case .reasoningDelta(let d):
+                                receivedOutput = true
+                                mutateMessageByID(assistantMsgID, in: conversationID) { $0.reasoning += d }
+                            case .toolCallsUpdated(let calls):
+                                receivedOutput = true
+                                let recs = makeToolCallRecordsPublic(from: calls)
+                                mutateMessageByID(assistantMsgID, in: conversationID) { $0.toolCalls = recs }
+                            case .metricsUpdated(let m):
+                                mutateMessageByID(assistantMsgID, in: conversationID) { $0.metrics = m }
+                            case .finished(_, let calls, let m):
+                                completedToolCalls = calls
+                                mutateMessageByID(assistantMsgID, in: conversationID) { msg in
+                                    if let m { msg.metrics = m }
+                                    if !calls.isEmpty {
+                                        msg.toolCalls = self.makeToolCallRecordsPublic(from: calls)
+                                    }
                                 }
                             }
                         }
+                    } catch {
+                        streamError = error
                     }
-                } catch {
-                    streamError = error
+
+                    if case .clsSpillCapacityExceeded = streamError as? LLMClientError,
+                       !hasRetriedCLSSpill,
+                       !receivedOutput,
+                       let compacted = await forceCompactForCLSSpill(
+                           conversationID: conversationID,
+                           trailingAssistantMsgID: assistantMsgID,
+                           systemPrompt: systemPrompt,
+                           messages: preparedMessages,
+                           profile: profile,
+                           apiKey: apiKey,
+                           model: model
+                       ) {
+                        hasRetriedCLSSpill = true
+                        preparedMessages = compacted
+                        continue
+                    }
+                    break
                 }
             }
 
@@ -962,7 +1035,7 @@ extension AppState {
                     }
                     let trimmed = ContextCompactor.trimToolOutput(
                         rawText.isEmpty ? "(empty tool result)" : rawText,
-                        maxChars: settings.contextBudget.maxToolResultChars
+                        maxChars: effectiveContextBudgetConfig(for: profile).maxToolResultChars
                     )
                     let elapsed = Date().timeIntervalSince(start) * 1000.0
                     updateToolCallByID(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in

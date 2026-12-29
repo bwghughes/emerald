@@ -103,6 +103,22 @@ public enum MCPTransportType: String, Codable, CaseIterable, Identifiable, Senda
         case .http: return "Streamable HTTP / SSE"
         }
     }
+
+    public static var supportedOnCurrentPlatform: [MCPTransportType] {
+        #if os(macOS)
+        return [.stdio, .http]
+        #else
+        return [.http]
+        #endif
+    }
+
+    public static var defaultForCurrentPlatform: MCPTransportType {
+        #if os(macOS)
+        return .stdio
+        #else
+        return .http
+        #endif
+    }
 }
 
 public enum MCPServerApprovalOverride: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -140,7 +156,7 @@ public struct MCPServerConfig: Identifiable, Codable, Hashable, Sendable {
     public init(
         name: String,
         enabled: Bool = true,
-        transport: MCPTransportType = .stdio,
+        transport: MCPTransportType = MCPTransportType.defaultForCurrentPlatform,
         command: String = "",
         args: [String] = [],
         env: [String: String] = [:],
@@ -394,5 +410,49 @@ public struct MCPServerRuntimeState: Identifiable, Sendable {
         self.resources = resources
         self.prompts = prompts
         self.logs = logs
+    }
+}
+
+// MARK: - Remote Streamable HTTP / SSE Gateway Discovery Models
+
+public struct RemoteMCPGatewayServerInfo: Codable, Hashable, Sendable, Identifiable {
+    public var id: String { name }
+    public var name: String
+    public var endpointPath: String
+    public var sseEndpointPath: String
+    public var toolCount: Int
+    public var resourceCount: Int
+    public var promptCount: Int
+
+    public init(
+        name: String,
+        endpointPath: String,
+        sseEndpointPath: String,
+        toolCount: Int,
+        resourceCount: Int,
+        promptCount: Int
+    ) {
+        self.name = name
+        self.endpointPath = endpointPath
+        self.sseEndpointPath = sseEndpointPath
+        self.toolCount = toolCount
+        self.resourceCount = resourceCount
+        self.promptCount = promptCount
+    }
+}
+
+public struct RemoteMCPGatewayDiscoveryResponse: Codable, Hashable, Sendable {
+    public var ok: Bool
+    public var service: String
+    public var servers: [RemoteMCPGatewayServerInfo]
+
+    public init(
+        ok: Bool = true,
+        service: String = "emerald-mcp-gateway",
+        servers: [RemoteMCPGatewayServerInfo]
+    ) {
+        self.ok = ok
+        self.service = service
+        self.servers = servers
     }
 }

@@ -174,6 +174,31 @@ public struct EndpointProfile: Identifiable, Codable, Hashable, Sendable {
         isOnDevice ? "on-device://apple-intelligence" : EndpointURLNormalizer.normalizeBaseURL(baseURL)
     }
 
+    /// Returns `true` when this profile targets a `minillm` / local OpenAI-compatible server
+    /// that accepts `minillm`-specific extensions (`X-Session-Id`, `cls_mode`), while explicitly
+    /// excluding cloud OpenAI/Gemini/OpenRouter/Anthropic endpoints so unknown fields are never sent.
+    public var supportsMinillmExtensions: Bool {
+        guard providerKind == .openAICompatible, pollMinillmStatus else {
+            return false
+        }
+        if let host = URL(string: normalizedBaseURL)?.host?.lowercased() {
+            let cloudHosts = [
+                "api.openai.com",
+                "generativelanguage.googleapis.com",
+                "openrouter.ai",
+                "api.anthropic.com",
+                "api.groq.com",
+                "api.together.xyz",
+                "api.mistral.ai",
+                "api.deepseek.com"
+            ]
+            if cloudHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) {
+                return false
+            }
+        }
+        return true
+    }
+
     public static let defaultMinillmID = UUID(uuidString: "00000000-0000-4000-8000-000000000001")!
     public static let defaultAppleFoundationID = UUID(uuidString: "00000000-0000-4000-8000-000000000002")!
 

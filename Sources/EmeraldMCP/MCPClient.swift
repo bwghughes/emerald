@@ -27,6 +27,11 @@ public actor MCPClient {
         }
     }
 
+    public init(config: MCPServerConfig, transport: any MCPTransport) {
+        self.config = config
+        self.transport = transport
+    }
+
     private func allocateID() -> Int {
         defer { nextID += 1 }
         return nextID
@@ -94,6 +99,25 @@ public actor MCPClient {
 
     public func disconnect() async {
         await transport.stop()
+    }
+
+    // MARK: - Raw JSON-RPC Forwarding (Gateway Proxy)
+
+    public func sendRawRequest(
+        method: String,
+        params: JSONValue?,
+        timeoutSeconds: Double = 60
+    ) async throws -> JSONValue {
+        try await transport.sendRequest(
+            id: allocateID(),
+            method: method,
+            params: params,
+            timeoutSeconds: timeoutSeconds
+        )
+    }
+
+    public func sendRawNotification(method: String, params: JSONValue?) async throws {
+        try await transport.sendNotification(method: method, params: params)
     }
 
     // MARK: - Tools

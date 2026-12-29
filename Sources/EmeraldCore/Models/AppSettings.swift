@@ -7,6 +7,38 @@ import Foundation
 @_exported import EmeraldUI
 @_exported import GmailEngine
 
+// MARK: - MCPGatewayConfig
+
+/// Non-secret configuration for the macOS Streamable HTTP / SSE MCP Gateway & remote iOS gateway URL.
+/// The Bearer token lives strictly in device-only Keychain (`KeychainStore.mcpGatewayTokenAccount`).
+public struct MCPGatewayConfig: Codable, Hashable, Sendable {
+    public var enableMacGateway: Bool
+    public var gatewayPort: Int
+    public var remoteGatewayURL: String
+    public var autoConnectRemoteGatewayOnIOS: Bool
+
+    public init(
+        enableMacGateway: Bool = false,
+        gatewayPort: Int = 8780,
+        remoteGatewayURL: String = "",
+        autoConnectRemoteGatewayOnIOS: Bool = true
+    ) {
+        self.enableMacGateway = enableMacGateway
+        self.gatewayPort = min(max(1024, gatewayPort), 65535)
+        self.remoteGatewayURL = remoteGatewayURL
+        self.autoConnectRemoteGatewayOnIOS = autoConnectRemoteGatewayOnIOS
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.enableMacGateway = try c.decodeIfPresent(Bool.self, forKey: .enableMacGateway) ?? false
+        let port = try c.decodeIfPresent(Int.self, forKey: .gatewayPort) ?? 8780
+        self.gatewayPort = min(max(1024, port), 65535)
+        self.remoteGatewayURL = try c.decodeIfPresent(String.self, forKey: .remoteGatewayURL) ?? ""
+        self.autoConnectRemoteGatewayOnIOS = try c.decodeIfPresent(Bool.self, forKey: .autoConnectRemoteGatewayOnIOS) ?? true
+    }
+}
+
 // MARK: - AppSettings
 
 public struct AppSettings: Codable, Hashable, Sendable {
@@ -37,6 +69,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
     public var enableResearchSubagent: Bool
     /// Whether to enable Metal GPU shaders and visual effects (respects Reduce Motion automatically).
     public var enableMetalShaders: Bool
+    /// Streamable HTTP / SSE MCP Gateway configuration (non-secret; Bearer token stays in device-only Keychain).
+    public var mcpGateway: MCPGatewayConfig
 
     public init(
         endpointProfiles: [EndpointProfile] = EndpointProfile.defaultProfiles(),
@@ -57,7 +91,8 @@ public struct AppSettings: Codable, Hashable, Sendable {
         contextBudget: ContextBudgetConfig = ContextBudgetConfig(),
         toolPermissionRules: [ToolPermissionRule] = ToolPermissionEngine.defaultRules(),
         enableResearchSubagent: Bool = true,
-        enableMetalShaders: Bool = true
+        enableMetalShaders: Bool = true,
+        mcpGateway: MCPGatewayConfig = MCPGatewayConfig()
     ) {
         self.endpointProfiles = endpointProfiles
         self.activeProfileID = activeProfileID
@@ -78,6 +113,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
         self.toolPermissionRules = toolPermissionRules
         self.enableResearchSubagent = enableResearchSubagent
         self.enableMetalShaders = enableMetalShaders
+        self.mcpGateway = mcpGateway
     }
 
     public init(from decoder: Decoder) throws {
@@ -116,6 +152,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
         self.toolPermissionRules = try c.decodeIfPresent([ToolPermissionRule].self, forKey: .toolPermissionRules) ?? ToolPermissionEngine.defaultRules()
         self.enableResearchSubagent = try c.decodeIfPresent(Bool.self, forKey: .enableResearchSubagent) ?? true
         self.enableMetalShaders = try c.decodeIfPresent(Bool.self, forKey: .enableMetalShaders) ?? true
+        self.mcpGateway = try c.decodeIfPresent(MCPGatewayConfig.self, forKey: .mcpGateway) ?? MCPGatewayConfig()
     }
 
     public var activeBot: BotConfig {
@@ -206,6 +243,7 @@ public struct AppSettings: Codable, Hashable, Sendable {
         self.toolPermissionRules = snapshot.toolPermissionRules
         self.enableResearchSubagent = snapshot.enableResearchSubagent
         self.enableMetalShaders = snapshot.enableMetalShaders
+        self.mcpGateway = snapshot.mcpGateway
     }
 }
 
@@ -232,6 +270,7 @@ public struct SyncedSettingsSnapshot: Codable, Hashable, Sendable {
     public var toolPermissionRules: [ToolPermissionRule]
     public var enableResearchSubagent: Bool
     public var enableMetalShaders: Bool
+    public var mcpGateway: MCPGatewayConfig
 
     public init(from settings: AppSettings) {
         let cleaned = settings.sanitizedForSync()
@@ -253,6 +292,7 @@ public struct SyncedSettingsSnapshot: Codable, Hashable, Sendable {
         self.toolPermissionRules = cleaned.toolPermissionRules
         self.enableResearchSubagent = cleaned.enableResearchSubagent
         self.enableMetalShaders = cleaned.enableMetalShaders
+        self.mcpGateway = cleaned.mcpGateway
     }
 
     public init(from decoder: Decoder) throws {
@@ -275,5 +315,6 @@ public struct SyncedSettingsSnapshot: Codable, Hashable, Sendable {
         self.toolPermissionRules = try c.decodeIfPresent([ToolPermissionRule].self, forKey: .toolPermissionRules) ?? ToolPermissionEngine.defaultRules()
         self.enableResearchSubagent = try c.decodeIfPresent(Bool.self, forKey: .enableResearchSubagent) ?? true
         self.enableMetalShaders = try c.decodeIfPresent(Bool.self, forKey: .enableMetalShaders) ?? true
+        self.mcpGateway = try c.decodeIfPresent(MCPGatewayConfig.self, forKey: .mcpGateway) ?? MCPGatewayConfig()
     }
 }

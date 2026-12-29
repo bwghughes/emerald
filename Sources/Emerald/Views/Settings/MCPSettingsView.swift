@@ -8,6 +8,7 @@ struct MCPSettingsView: View {
 
     enum EditorMode: String, CaseIterable {
         case ui = "Servers UI"
+        case gateway = "iOS SSE Gateway"
         case json = "mcpServers JSON"
     }
 
@@ -16,6 +17,10 @@ struct MCPSettingsView: View {
     @State private var rawJSON: String = ""
     @State private var jsonSavedNotice = false
     @State private var showAddServerSheet = false
+    @State private var gatewayPortDraft: String = ""
+    @State private var gatewayTokenDraft: String = ""
+    @State private var gatewayFeedback: String?
+    @State private var gatewayFeedbackIsError: Bool = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -28,7 +33,22 @@ struct MCPSettingsView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
-                .frame(width: 240)
+                .frame(width: 340)
+
+                if appState.isMCPGatewayRunning {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(Color.emeraldAccent)
+                            .frame(width: 7, height: 7)
+                        Text("SSE :\(appState.settings.mcpGateway.gatewayPort)")
+                            .font(.caption2.monospacedDigit())
+                            .foregroundStyle(Color.emeraldAccent)
+                    }
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3)
+                    .background(Color.emeraldAccent.opacity(0.12))
+                    .clipShape(Capsule())
+                }
 
                 Spacer()
 
@@ -60,12 +80,15 @@ struct MCPSettingsView: View {
 
             if mode == .ui {
                 serversUIMode
+            } else if mode == .gateway {
+                gatewayMode
             } else {
                 rawJSONMode
             }
         }
         .onAppear {
             rawJSON = appState.mcpManager.exportRawJSON()
+            gatewayPortDraft = String(appState.settings.mcpGateway.gatewayPort)
             if selectedServerName == nil {
                 selectedServerName = appState.mcpManager.servers.first?.config.name
             }
@@ -197,6 +220,206 @@ struct MCPSettingsView: View {
                 )
             }
         }
+    }
+
+    // MARK: - Streamable HTTP / SSE Gateway (for iOS)
+
+    private var gatewayMode: some View {
+        let exposedServers = appState.mcpManager.connectedGatewayServers
+
+        return Form {
+            Section("Streamable HTTP / SSE Gateway (for iOS)") {
+                Toggle("Expose connected MCP servers over Streamable HTTP / SSE", isOn: Binding(
+                    get: { appState.settings.mcpGateway.enableMacGateway },
+                    set: { enabled in
+                        appState.settings.mcpGateway.enableMacGateway = enabled
+                        appState.saveSettings()
+                        Task { await appState.syncMacMCPGateway() }
+                    }
+                ))
+
+                HStack(spacing: 10) {
+                    Text("Gateway Port")
+                    Spacer()
+                    TextField("8780", text: $gatewayPortDraft)
+                        .font(.body.monospacedDigit())
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 90)
+                        .multilineTextAlignment(.trailing)
+                    Button("Apply Port") {
+                        if let parsed = Int(gatewayPortDraft.trimmingCharacters(in: .whitespacesAndNewlines)),
+                           (1024...65535).contains(parsed) {
+                            appState.settings.mcpGateway.gatewayPort = parsed
+                            appState.saveSettings()
+                            gatewayFeedbackIsError = false
+                            gatewayFeedback = "Port updated to \(parsed)."
+                            Task { await appState.syncMacMCPGateway() }
+                        } else {
+                            gatewayFeedbackIsError = true
+                            gatewayFeedback = "Enter a valid TCP port between 1024 and 65535."
+                        }
+                    }
+                    .controlSize(.small)
+                }
+
+                LabeledContent("Live LAN URL") {
+                    HStack(spacing: 8) {
+                        Text(appState.localMCPGatewayURL)
+                            .font(.callout.monospaced())
+                            .foregroundStyle(.primary)
+                            .textSelection(.enabled)
+                        Button("Copy URL") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(appState.localMCPGatewayURL, forType: .string)
+                            gatewayFeedbackIsError = false
+                            gatewayFeedback = "Copied \(appState.localMCPGatewayURL)"
+                        }
+                        .controlSize(.small)
+                    }
+                }
+
+                TextField(
+                    "Synced iOS Gateway URL (LAN or Cloudflare Tunnel HTTPS)",
+                    text: Binding(
+                        get: { appState.settings.mcpGateway.remoteGatewayURL },
+                        set: {
+                            appState.settings.mcpGateway.remoteGatewayURL = $0
+                            appState.saveSettings()
+                        }
+                    )
+                )
+                .font(.body.monospaced())
+
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(appState.isMCPGatewayRunning ? Color.emeraldAccent : Color.secondary.opacity(0.4))
+                        .frame(width: 8, height: 8)
+                    Text(appState.mcpGatewayStatusMessage ?? (appState.isMCPGatewayRunning ? "Listening on :\(appState.settings.mcpGateway.gatewayPort) · \(exposedServers.count) server(s) exposed" : "Gateway stopped"))
+                        .font(.caption)
+                        .foregroundStyle(appState.isMCPGatewayRunning ? Color.emeraldAccent : .secondary)
+                    Spacer()
+                    if appState.isMCPGatewayRunning {
+                        Button("Refresh") {
+                            Task { await appState.syncMacMCPGateway() }
+                        }
+                        .controlSize(.small)
+                    }
+                }
+
+                Text("iOS apps cannot launch local stdio subprocesses (such as StarlingMCPServer, GmailMCPServer, or npx). Enabling this gateway bridges your Mac's connected MCP servers over standard MCP 2025-03-26 Streamable HTTP & Legacy SSE so your iPhone and iPad can call them natively.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section("Bearer Auth Token (Device-Only Keychain)") {
+                HStack(spacing: 8) {
+                    Image(systemName: appState.hasMCPGatewayToken ? "lock.shield.fill" : "key")
+                        .foregroundStyle(appState.hasMCPGatewayToken ? Color.emeraldAccent : .orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(appState.hasMCPGatewayToken ? "Gateway Bearer Token stored in Keychain" : "No Bearer Token set (recommended for LAN/Tunnel)")
+                            .font(.callout.weight(.medium))
+                        if let preview = appState.mcpGatewayTokenMaskedPreview() {
+                            Text("Keychain · \(preview)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if appState.hasMCPGatewayToken {
+                        Button("Copy Token") {
+                            if let tok = appState.readMCPGatewayToken() {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(tok, forType: .string)
+                                gatewayFeedbackIsError = false
+                                gatewayFeedback = "Copied Bearer token to clipboard — paste it into Emerald iOS."
+                            }
+                        }
+                        .controlSize(.small)
+
+                        Button("Clear", role: .destructive) {
+                            appState.clearMCPGatewayToken()
+                            gatewayTokenDraft = ""
+                            gatewayFeedbackIsError = false
+                            gatewayFeedback = "Gateway Bearer token removed from Keychain."
+                        }
+                        .controlSize(.small)
+                    }
+                }
+
+                HStack(spacing: 8) {
+                    SecureField(
+                        appState.hasMCPGatewayToken ? "Paste new Bearer token to replace..." : "Paste custom Bearer token...",
+                        text: $gatewayTokenDraft
+                    )
+                    .textFieldStyle(.roundedBorder)
+
+                    Button("Save Token") {
+                        do {
+                            try appState.saveMCPGatewayToken(gatewayTokenDraft)
+                            gatewayTokenDraft = ""
+                            gatewayFeedbackIsError = false
+                            gatewayFeedback = "Gateway Bearer token saved in Keychain."
+                        } catch {
+                            gatewayFeedbackIsError = true
+                            gatewayFeedback = error.localizedDescription
+                        }
+                    }
+                    .disabled(gatewayTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    Button("Generate") {
+                        do {
+                            let generated = try appState.generateMCPGatewayToken()
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(generated, forType: .string)
+                            gatewayFeedbackIsError = false
+                            gatewayFeedback = "Generated new 256-bit Bearer token, saved to Keychain & copied to clipboard."
+                        } catch {
+                            gatewayFeedbackIsError = true
+                            gatewayFeedback = error.localizedDescription
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.emeraldAccent)
+                }
+
+                if let fb = gatewayFeedback {
+                    Label(fb, systemImage: gatewayFeedbackIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(gatewayFeedbackIsError ? .red : Color.emeraldAccent)
+                }
+            }
+
+            Section("Exposed Streamable HTTP / SSE Endpoints (\(exposedServers.count))") {
+                if exposedServers.isEmpty {
+                    Text("No MCP servers are currently connected. Connect servers in the Servers UI tab or configure Starling/Gmail bots.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else {
+                    ForEach(exposedServers) { srv in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(srv.name)
+                                    .font(.callout.weight(.medium))
+                                Spacer()
+                                Text("\(srv.toolCount) tools · \(srv.resourceCount) res · \(srv.promptCount) prompts")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Text("Streamable HTTP: \(appState.localMCPGatewayURL)\(srv.endpointPath)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                                .textSelection(.enabled)
+                            Text("Legacy SSE: \(appState.localMCPGatewayURL)\(srv.sseEndpointPath)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.tertiary)
+                                .textSelection(.enabled)
+                        }
+                        .padding(.vertical, 2)
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 
     // MARK: - Raw mcpServers JSON Mode

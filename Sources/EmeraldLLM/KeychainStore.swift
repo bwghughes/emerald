@@ -7,6 +7,7 @@ public enum KeychainStore {
 
     public static let syncBearerTokenAccount = "cloudflare-sync-bearer-token"
     public static let syncEncryptionPassphraseAccount = "cloudflare-sync-encryption-passphrase"
+    public static let mcpGatewayTokenAccount = "mcp-streamable-gateway-token"
 
     public static func starlingTokenKey(for botID: UUID) -> String {
         "starling-pat-\(botID.uuidString)"

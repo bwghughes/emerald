@@ -862,6 +862,9 @@ private struct IOSMessageRow: View {
             let pct = Int((Double(cached) / Double(prompt)) * 100.0)
             parts.append("\(pct)% cached")
         }
+        if let clsBadge = m.cls?.compactBadgeText {
+            parts.append(clsBadge)
+        }
         return parts.joined(separator: " · ")
     }
 }

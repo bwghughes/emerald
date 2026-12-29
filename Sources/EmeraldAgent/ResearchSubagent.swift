@@ -117,6 +117,7 @@ public enum ResearchSubagent {
         let toolsByBareName = Dictionary(readOnlyTools.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
 
         let cappedIterations = min(max(1, maxIterations), 8)
+        let subagentSessionID = "subagent-\(UUID().uuidString)"
         let systemPrompt = buildSubagentSystemPrompt(maxIterations: cappedIterations, toolCount: readOnlyTools.count)
 
         var userPrompt = "Research Goal:\n\(goal.trimmingCharacters(in: .whitespacesAndNewlines))"
@@ -152,7 +153,8 @@ public enum ResearchSubagent {
                 systemPrompt: systemPrompt,
                 messages: messages,
                 tools: readOnlyTools,
-                generation: generation
+                generation: generation,
+                sessionID: subagentSessionID
             )
 
             let trimmedContent = content.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -240,7 +242,8 @@ public enum ResearchSubagent {
             systemPrompt: systemPrompt,
             messages: messages,
             tools: [],
-            generation: generation
+            generation: generation,
+            sessionID: subagentSessionID
         ) {
             let clean = synthesisText.trimmingCharacters(in: .whitespacesAndNewlines)
             if !clean.isEmpty {
@@ -286,7 +289,8 @@ public enum ResearchSubagent {
         systemPrompt: String,
         messages: [ChatMessage],
         tools: [MCPTool],
-        generation: GenerationParameters
+        generation: GenerationParameters,
+        sessionID: String
     ) async throws -> (String, [StreamedToolCall]) {
         let stream = router.streamHTTPCompletion(
             profile: profile,
@@ -295,7 +299,8 @@ public enum ResearchSubagent {
             systemPrompt: systemPrompt,
             messages: messages,
             tools: tools,
-            generation: generation
+            generation: generation,
+            sessionID: sessionID
         )
 
         var content = ""

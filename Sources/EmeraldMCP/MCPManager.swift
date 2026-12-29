@@ -112,6 +112,21 @@ public final class MCPManager {
 
     public func connectAllEnabled() async {
         for srv in servers where srv.config.enabled {
+            #if os(iOS)
+            if srv.config.transport == .stdio {
+                if let idx = servers.firstIndex(where: { $0.config.name == srv.config.name }) {
+                    servers[idx].connectionState = .disconnected
+                    servers[idx].tools = []
+                    servers[idx].resources = []
+                    servers[idx].prompts = []
+                }
+                appendLog(
+                    serverName: srv.config.name,
+                    line: "[skipped: stdio servers run on macOS; connect via Streamable HTTP / SSE Gateway]"
+                )
+                continue
+            }
+            #endif
             await connectServer(named: srv.config.name)
         }
     }
@@ -119,6 +134,38 @@ public final class MCPManager {
     public func connectServer(named name: String) async {
         guard let idx = servers.firstIndex(where: { $0.config.name == name }) else { return }
         let config = servers[idx].config
+
+        #if os(iOS)
+        if config.transport == .stdio {
+            servers[idx].connectionState = .disconnected
+            servers[idx].tools = []
+            servers[idx].resources = []
+            servers[idx].prompts = []
+            appendLog(
+                serverName: name,
+                line: "[skipped: stdio servers run on macOS; connect via Streamable HTTP / SSE Gateway]"
+            )
+            return
+        }
+        #endif
+
+        let client = MCPClient(config: config) { [weak self] line in
+            Task { @MainActor [weak self] in
+                self?.appendLog(serverName: name, line: line)
+            }
+        }
+        await connectServer(named: name, client: client)
+    }
+
+    /// Connects a configured server using a custom `MCPTransport` (useful for testing or in-process bridges).
+    public func connectServer(named name: String, using transport: any MCPTransport) async {
+        guard let idx = servers.firstIndex(where: { $0.config.name == name }) else { return }
+        let client = MCPClient(config: servers[idx].config, transport: transport)
+        await connectServer(named: name, client: client)
+    }
+
+    private func connectServer(named name: String, client: MCPClient) async {
+        guard let idx = servers.firstIndex(where: { $0.config.name == name }) else { return }
 
         // Stop any existing client
         if let existing = clients.removeValue(forKey: name) {
@@ -131,11 +178,6 @@ public final class MCPManager {
         servers[idx].prompts = []
         appendLog(serverName: name, line: "[connecting...]")
 
-        let client = MCPClient(config: config) { [weak self] line in
-            Task { @MainActor [weak self] in
-                self?.appendLog(serverName: name, line: line)
-            }
-        }
         clients[name] = client
 
         do {
@@ -218,6 +260,202 @@ public final class MCPManager {
             throw MCPTransportError.connectionClosed("MCP server '\(serverName)' is not connected")
         }
         return try await client.getPrompt(name: name, arguments: arguments)
+    }
+
+    // MARK: - Streamable HTTP / SSE Remote Gateway Helpers
+
+    /// Returns discovery metadata for all currently connected MCP servers so the macOS gateway can
+    /// advertise them via `GET /mcp/servers`.
+    public var connectedGatewayServers: [RemoteMCPGatewayServerInfo] {
+        servers
+            .filter { $0.connectionState.isConnected && clients[$0.config.name] != nil }
+            .map { srv in
+                let encoded = srv.config.name.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? srv.config.name
+                return RemoteMCPGatewayServerInfo(
+                    name: srv.config.name,
+                    endpointPath: "/mcp/\(encoded)",
+                    sseEndpointPath: "/mcp/\(encoded)/sse",
+                    toolCount: srv.tools.count,
+                    resourceCount: srv.resources.count,
+                    promptCount: srv.prompts.count
+                )
+            }
+    }
+
+    /// Discovers connected MCP servers advertised by a remote Emerald Streamable HTTP / SSE Gateway
+    /// (`GET <baseURL>/mcp/servers`) using an optional Bearer token.
+    public func fetchRemoteGatewayServers(
+        baseURL: String,
+        bearerToken: String?
+    ) async throws -> [RemoteMCPGatewayServerInfo] {
+        let normalized = Self.normalizeGatewayBaseURL(baseURL)
+        guard !normalized.isEmpty,
+              let url = URL(string: "\(normalized)/mcp/servers"),
+              url.scheme == "http" || url.scheme == "https" else {
+            throw MCPTransportError.invalidConfiguration("Invalid remote MCP gateway URL '\(baseURL)'")
+        }
+
+        let cfg = URLSessionConfiguration.ephemeral
+        cfg.timeoutIntervalForRequest = 15
+        cfg.timeoutIntervalForResource = 30
+        let session = URLSession(configuration: cfg)
+
+        var req = URLRequest(url: url)
+        req.httpMethod = "GET"
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        req.setValue(StreamableHTTPMCPTransport.protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+        if let token = bearerToken?.trimmingCharacters(in: .whitespacesAndNewlines), !token.isEmpty {
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
+
+        let (data, response) = try await session.data(for: req)
+        guard let http = response as? HTTPURLResponse else {
+            throw MCPTransportError.invalidResponse("Non-HTTP response from remote MCP gateway")
+        }
+        guard (200...299).contains(http.statusCode) else {
+            let body = String(data: data, encoding: .utf8) ?? ""
+            throw MCPTransportError.httpError(http.statusCode, body)
+        }
+
+        let decoded = try JSONDecoder().decode(RemoteMCPGatewayDiscoveryResponse.self, from: data)
+        return decoded.servers
+    }
+
+    /// Proxies an incoming JSON-RPC 2.0 request to a connected MCP server managed by this `MCPManager`.
+    /// Returns empty `Data` for JSON-RPC notifications (requests without an `id`).
+    public func handleGatewayJSONRPC(serverName: String, requestData: Data) async -> Data {
+        struct IncomingRPC: Decodable {
+            var jsonrpc: String?
+            var id: JSONValue?
+            var method: String
+            var params: JSONValue?
+        }
+
+        let incoming: IncomingRPC
+        do {
+            incoming = try JSONDecoder().decode(IncomingRPC.self, from: requestData)
+        } catch {
+            return Self.encodeJSONRPCError(id: .null, code: -32700, message: "Parse error: \(error.localizedDescription)")
+        }
+
+        guard let client = clients[serverName],
+              let state = servers.first(where: { $0.config.name == serverName }),
+              state.connectionState.isConnected else {
+            if incoming.id == nil { return Data() }
+            return Self.encodeJSONRPCError(
+                id: incoming.id ?? .null,
+                code: -32001,
+                message: "MCP server '\(serverName)' is not connected"
+            )
+        }
+
+        // JSON-RPC Notification (no `id`) -> acknowledge with empty data (202 Accepted)
+        guard let requestID = incoming.id else {
+            if incoming.method != "notifications/initialized" {
+                try? await client.sendRawNotification(method: incoming.method, params: incoming.params)
+            }
+            return Data()
+        }
+
+        switch incoming.method {
+        case "initialize":
+            var capabilities: [String: JSONValue] = [
+                "tools": .object(["listChanged": .bool(false)])
+            ]
+            if !state.resources.isEmpty {
+                capabilities["resources"] = .object(["listChanged": .bool(false)])
+            }
+            if !state.prompts.isEmpty {
+                capabilities["prompts"] = .object(["listChanged": .bool(false)])
+            }
+            let initResult: JSONValue = .object([
+                "protocolVersion": .string(StreamableHTTPMCPTransport.protocolVersion),
+                "capabilities": .object(capabilities),
+                "serverInfo": .object([
+                    "name": .string(state.serverInfoName ?? state.config.name),
+                    "version": .string(state.serverInfoVersion ?? "1.0.0")
+                ])
+            ])
+            return Self.encodeJSONRPCResult(id: requestID, result: initResult)
+
+        case "ping":
+            return Self.encodeJSONRPCResult(id: requestID, result: .object([:]))
+
+        default:
+            do {
+                let timeout: Double = (incoming.method == "tools/call") ? 120 : 30
+                let result = try await client.sendRawRequest(
+                    method: incoming.method,
+                    params: incoming.params,
+                    timeoutSeconds: timeout
+                )
+                return Self.encodeJSONRPCResult(id: requestID, result: result)
+            } catch let rpcError as JSONRPCError {
+                return Self.encodeJSONRPCError(
+                    id: requestID,
+                    code: rpcError.code,
+                    message: rpcError.message,
+                    data: rpcError.data
+                )
+            } catch {
+                return Self.encodeJSONRPCError(
+                    id: requestID,
+                    code: -32603,
+                    message: error.localizedDescription
+                )
+            }
+        }
+    }
+
+    public static func normalizeGatewayBaseURL(_ raw: String) -> String {
+        var trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        if !trimmed.contains("://") {
+            trimmed = "http://" + trimmed
+        }
+        while trimmed.hasSuffix("/") {
+            trimmed.removeLast()
+        }
+        for suffix in ["/mcp/servers", "/mcp"] {
+            if trimmed.lowercased().hasSuffix(suffix) {
+                trimmed = String(trimmed.dropLast(suffix.count))
+                while trimmed.hasSuffix("/") {
+                    trimmed.removeLast()
+                }
+                break
+            }
+        }
+        return trimmed
+    }
+
+    private static func encodeJSONRPCResult(id: JSONValue, result: JSONValue) -> Data {
+        let payload: JSONValue = .object([
+            "jsonrpc": .string("2.0"),
+            "id": id,
+            "result": result
+        ])
+        return (try? JSONEncoder().encode(payload)) ?? Data("{}".utf8)
+    }
+
+    private static func encodeJSONRPCError(
+        id: JSONValue,
+        code: Int,
+        message: String,
+        data: JSONValue? = nil
+    ) -> Data {
+        var errObj: [String: JSONValue] = [
+            "code": .integer(Int64(code)),
+            "message": .string(message)
+        ]
+        if let data {
+            errObj["data"] = data
+        }
+        let payload: JSONValue = .object([
+            "jsonrpc": .string("2.0"),
+            "id": id,
+            "error": .object(errObj)
+        ])
+        return (try? JSONEncoder().encode(payload)) ?? Data("{}".utf8)
     }
 
     // MARK: - CRUD & Claude-Compatible JSON Sync

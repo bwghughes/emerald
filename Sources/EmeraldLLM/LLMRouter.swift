@@ -53,7 +53,9 @@ public final class LLMRouter: Sendable {
         messages: [ChatMessage],
         tools: [MCPTool],
         generation: GenerationParameters,
-        requestTimeoutSeconds: Double? = nil
+        requestTimeoutSeconds: Double? = nil,
+        sessionID: String? = nil,
+        clsMode: String? = nil
     ) -> AsyncThrowingStream<LLMStreamEvent, Error> {
         switch profile.providerKind {
         case .anthropic:
@@ -76,7 +78,9 @@ public final class LLMRouter: Sendable {
                 messages: messages,
                 tools: tools,
                 generation: generation,
-                requestTimeoutSeconds: requestTimeoutSeconds
+                requestTimeoutSeconds: requestTimeoutSeconds,
+                sessionID: sessionID,
+                clsMode: clsMode
             )
         case .appleFoundationModel:
             return AsyncThrowingStream { cont in
@@ -89,7 +93,7 @@ public final class LLMRouter: Sendable {
         if error is CancellationError { return false }
         if let llmErr = error as? LLMClientError {
             switch llmErr {
-            case .cancelled:
+            case .cancelled, .clsSpillCapacityExceeded:
                 return false
             case .localNetworkBlocked:
                 return true

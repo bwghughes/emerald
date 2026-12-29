@@ -962,23 +962,145 @@ private struct IOSEndpointEditorView: View {
     }
 }
 
-// MARK: - 3. MCP Servers Settings (HTTP/SSE Native on iOS)
+// MARK: - 3. MCP Servers Settings (100% Streamable HTTP / SSE on iOS)
 
 private struct IOSMCPSettingsView: View {
     @Environment(AppState.self) private var appState
     @State private var showAddSheet = false
 
+    @State private var gatewayTokenDraft: String = ""
+    @State private var gatewayTokenFeedback: String?
+    @State private var gatewayTokenFeedbackIsError: Bool = false
+    @State private var isConnectingGateway: Bool = false
+    @State private var gatewayResultMessage: String?
+    @State private var gatewayResultSucceeded: Bool?
+    @State private var gatewayHaptic: Int = 0
+
+    private var hasConnectedGatewayServer: Bool {
+        appState.mcpManager.servers.contains { srv in
+            srv.config.transport == .http
+                && srv.connectionState.isConnected
+                && appState.mcpManager.managedServerNames.contains(srv.config.name)
+        }
+    }
+
     var body: some View {
         List {
+            // Mac mini Streamable HTTP / SSE Gateway (bridges macOS stdio servers to iOS)
             Section {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "info.circle.fill")
-                        .foregroundStyle(Color.emeraldAccent)
-                        .padding(.top, 2)
-                    Text("Streamable HTTP and SSE MCP servers run natively on iOS. Local stdio command servers (such as npx, uvx, or bundled binaries) run on macOS only.")
+                TextField(
+                    "Gateway URL (e.g. http://192.168.0.59:8780)",
+                    text: Binding(
+                        get: { appState.settings.mcpGateway.remoteGatewayURL },
+                        set: { newValue in
+                            appState.settings.mcpGateway.remoteGatewayURL = newValue
+                            appState.saveSettings()
+                        }
+                    )
+                )
+                .font(.body.monospaced())
+                .keyboardType(.URL)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+
+                Toggle(
+                    "Auto-Connect Gateway on Launch",
+                    isOn: Binding(
+                        get: { appState.settings.mcpGateway.autoConnectRemoteGatewayOnIOS },
+                        set: { newValue in
+                            appState.settings.mcpGateway.autoConnectRemoteGatewayOnIOS = newValue
+                            appState.saveSettings()
+                        }
+                    )
+                )
+
+                HStack(spacing: 10) {
+                    Image(systemName: appState.hasMCPGatewayToken ? "lock.shield.fill" : "key.fill")
+                        .foregroundStyle(appState.hasMCPGatewayToken ? Color.emeraldAccent : .orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(appState.hasMCPGatewayToken ? "Gateway Bearer Token in Keychain" : "Gateway Bearer Token")
+                            .font(.subheadline.weight(.medium))
+                        if let preview = appState.mcpGatewayTokenMaskedPreview() {
+                            Text("Device-only Keychain · \(preview)")
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("Paste the token generated in macOS Settings → MCP → iOS SSE Gateway.")
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+
+                SecureField(
+                    appState.hasMCPGatewayToken ? "Paste new Bearer token to replace..." : "Paste Gateway Bearer token...",
+                    text: $gatewayTokenDraft
+                )
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+
+                HStack(spacing: 12) {
+                    Button("Save Token") {
+                        saveGatewayToken()
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.emeraldAccent)
+                    .disabled(gatewayTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+
+                    if appState.hasMCPGatewayToken {
+                        Button("Remove", role: .destructive) {
+                            appState.clearMCPGatewayToken()
+                            gatewayTokenDraft = ""
+                            gatewayTokenFeedback = "Gateway token removed from iOS Keychain."
+                            gatewayTokenFeedbackIsError = false
+                        }
+                    }
+                }
+
+                if let tokenFB = gatewayTokenFeedback {
+                    Label(tokenFB, systemImage: gatewayTokenFeedbackIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(gatewayTokenFeedbackIsError ? .red : Color.emeraldAccent)
+                }
+
+                Button {
+                    discoverAndConnectGateway()
+                } label: {
+                    HStack {
+                        Spacer()
+                        if isConnectingGateway {
+                            ProgressView()
+                                .controlSize(.small)
+                            Text("Discovering SSE Servers...")
+                        } else {
+                            Label("Discover & Connect SSE Servers", systemImage: "dot.radiowaves.left.and.right")
+                                .fontWeight(.semibold)
+                        }
+                        Spacer()
+                    }
+                    .frame(minHeight: 36)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.emeraldAccent)
+                .disabled(
+                    isConnectingGateway
+                        || appState.settings.mcpGateway.remoteGatewayURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                )
+                .sensoryFeedback(.success, trigger: gatewayHaptic)
+
+                if let msg = gatewayResultMessage {
+                    Label(msg, systemImage: gatewayResultSucceeded == true ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(gatewayResultSucceeded == true ? Color.emeraldAccent : .red)
+                } else if let statusMsg = appState.mcpGatewayStatusMessage, !statusMsg.isEmpty {
+                    Label(statusMsg, systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+            } header: {
+                Text("Mac mini Streamable HTTP / SSE Gateway")
+            } footer: {
+                Text("iOS connects to MCP servers strictly over Streamable HTTP / SSE. Point this to your Mac mini's LAN URL or HTTPS tunnel to access Starling Banking, Google Mail, and macOS stdio MCP tools natively on iOS.")
             }
 
             Section("Tool Approval Policy") {
@@ -1006,12 +1128,13 @@ private struct IOSMCPSettingsView: View {
 
             Section {
                 if appState.mcpManager.servers.isEmpty {
-                    Text("No MCP servers configured. Tap + to add a Streamable HTTP/SSE MCP server.")
+                    Text("No Streamable HTTP / SSE MCP servers connected yet. Connect your Mac mini SSE Gateway above or tap + to add a remote endpoint.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 } else {
                     ForEach(appState.mcpManager.servers) { srv in
                         let isStdio = srv.config.transport == .stdio
+                        let isManagedGateway = appState.mcpManager.managedServerNames.contains(srv.config.name)
                         NavigationLink {
                             IOSMCPServerDetailView(serverName: srv.config.name)
                         } label: {
@@ -1021,14 +1144,27 @@ private struct IOSMCPSettingsView: View {
                                     .frame(width: 9, height: 9)
 
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Text(srv.config.name)
-                                        .font(.headline)
+                                    HStack(spacing: 6) {
+                                        Text(srv.config.name)
+                                            .font(.headline)
+                                        if isManagedGateway && !isStdio {
+                                            Text("SSE Gateway")
+                                                .font(.caption2.weight(.semibold))
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(Color.emeraldAccent.opacity(0.15))
+                                                .foregroundStyle(Color.emeraldAccent)
+                                                .clipShape(Capsule())
+                                        }
+                                    }
                                     if isStdio {
-                                        Text("Stdio · macOS only")
+                                        Text(hasConnectedGatewayServer
+                                             ? "Bridged via Mac mini SSE Gateway"
+                                             : "macOS stdio — configure SSE Gateway above")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     } else {
-                                        Text("HTTP/SSE · \(srv.tools.count) tools · \(srv.connectionState.label)")
+                                        Text("Streamable HTTP / SSE · \(srv.tools.count) tools · \(srv.connectionState.label)")
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
@@ -1052,7 +1188,7 @@ private struct IOSMCPSettingsView: View {
                             .padding(.vertical, 2)
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                            if !appState.mcpManager.managedServerNames.contains(srv.config.name) {
+                            if !isManagedGateway {
                                 Button(role: .destructive) {
                                     Task {
                                         await appState.mcpManager.deleteServer(named: srv.config.name)
@@ -1066,7 +1202,7 @@ private struct IOSMCPSettingsView: View {
                 }
             } header: {
                 HStack {
-                    Text("Configured Servers")
+                    Text("Streamable HTTP / SSE Servers")
                     Spacer()
                     Button("Reconnect") {
                         Task { await appState.mcpManager.connectAllEnabled() }
@@ -1083,7 +1219,7 @@ private struct IOSMCPSettingsView: View {
                 Button {
                     showAddSheet = true
                 } label: {
-                    Label("Add HTTP/SSE Server", systemImage: "plus")
+                    Label("Add Streamable HTTP / SSE Server", systemImage: "plus")
                 }
             }
         }
@@ -1092,6 +1228,43 @@ private struct IOSMCPSettingsView: View {
                 Task {
                     await appState.mcpManager.upsertServer(newConfig)
                 }
+            }
+        }
+    }
+
+    private func saveGatewayToken() {
+        let trimmed = gatewayTokenDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        do {
+            try appState.saveMCPGatewayToken(trimmed)
+            gatewayTokenDraft = ""
+            gatewayTokenFeedback = "Gateway Bearer token saved to iOS Keychain."
+            gatewayTokenFeedbackIsError = false
+        } catch {
+            gatewayTokenFeedback = error.localizedDescription
+            gatewayTokenFeedbackIsError = true
+        }
+    }
+
+    private func discoverAndConnectGateway() {
+        isConnectingGateway = true
+        gatewayResultMessage = nil
+        Task {
+            let result = await appState.connectRemoteMCPGateway()
+            isConnectingGateway = false
+            switch result {
+            case .success(let servers):
+                gatewayResultSucceeded = true
+                if servers.isEmpty {
+                    gatewayResultMessage = "Connected to Gateway, but no active macOS MCP servers were found."
+                } else {
+                    let names = servers.map(\.name).joined(separator: ", ")
+                    gatewayResultMessage = "Connected \(servers.count) Streamable HTTP/SSE server\(servers.count == 1 ? "" : "s"): \(names)"
+                }
+                gatewayHaptic += 1
+            case .failure(let error):
+                gatewayResultSucceeded = false
+                gatewayResultMessage = error.localizedDescription
             }
         }
     }
@@ -1119,11 +1292,12 @@ private struct IOSAddMCPServerSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Streamable HTTP / SSE Server") {
+                Section {
+                    LabeledContent("Transport", value: "Streamable HTTP / SSE")
                     TextField("Server Name (e.g. my-mcp)", text: $name)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    TextField("Endpoint URL (https://.../mcp)", text: $url)
+                    TextField("Endpoint URL (https://.../mcp or .../sse)", text: $url)
                         .font(.body.monospaced())
                         .keyboardType(.URL)
                         .textInputAutocapitalization(.never)
@@ -1133,6 +1307,10 @@ private struct IOSAddMCPServerSheet: View {
                             Text(opt.displayName).tag(opt)
                         }
                     }
+                } header: {
+                    Text("Streamable HTTP / SSE Server")
+                } footer: {
+                    Text("Supports both modern MCP Streamable HTTP (POST /mcp with SSE responses) and legacy SSE (/sse) endpoints.")
                 }
 
                 Section {
@@ -1144,10 +1322,10 @@ private struct IOSAddMCPServerSheet: View {
                 } header: {
                     Text("Optional Headers (Key: Value per line)")
                 } footer: {
-                    Text("iOS supports remote Streamable HTTP and SSE MCP servers. Local stdio servers run on macOS only.")
+                    Text("Example: Authorization: Bearer <token>. On iOS, MCP servers always run over Streamable HTTP / SSE (local stdio subprocesses run on macOS).")
                 }
             }
-            .navigationTitle("Add MCP Server")
+            .navigationTitle("Add HTTP / SSE Server")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -1202,8 +1380,8 @@ private struct IOSMCPServerDetailView: View {
             let isStdio = runtime.config.transport == .stdio
             Form {
                 Section("Connection") {
-                    LabeledContent("Transport", value: runtime.config.transport.displayName)
-                    LabeledContent("Status", value: isStdio ? "macOS Only (Stdio)" : runtime.connectionState.label)
+                    LabeledContent("Transport", value: isStdio ? "Stdio (macOS only)" : "Streamable HTTP / SSE")
+                    LabeledContent("Status", value: isStdio ? "Skipped on iOS — use SSE Gateway" : runtime.connectionState.label)
 
                     if !isStdio {
                         HStack(spacing: 12) {
@@ -1224,14 +1402,14 @@ private struct IOSMCPServerDetailView: View {
 
                 if isStdio {
                     Section {
-                        Text("This server uses a local stdio command (`\(runtime.config.command)`) and executes on macOS only. Its configuration is preserved cleanly across sync.")
+                        Text("This server uses a local stdio command (`\(runtime.config.command)`) which runs on macOS only. Enable the Mac mini Streamable HTTP / SSE Gateway in Settings → MCP Servers to bridge it to iOS.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     } header: {
-                        Text("macOS-Only Local Server")
+                        Text("Bridged via Mac mini SSE Gateway")
                     }
                 } else {
-                    Section("HTTP / SSE Configuration") {
+                    Section("Streamable HTTP / SSE Configuration") {
                         TextField("Server Name", text: $name)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()

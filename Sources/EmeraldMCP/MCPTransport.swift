@@ -331,9 +331,85 @@ public actor StdioMCPTransport: MCPTransport {
 }
 #endif
 
+// MARK: - Incremental SSE Byte Parser (WHATWG EventSource / MCP 2025-03-26)
+
+struct SSEFrame: Sendable {
+    var event: String
+    var data: String
+}
+
+struct SSEByteParser: Sendable {
+    private var lineBuffer: [UInt8] = []
+    private var currentEvent: String = ""
+    private var dataLines: [String] = []
+
+    mutating func append(byte: UInt8) -> SSEFrame? {
+        if byte == 0x0A { // LF
+            if lineBuffer.last == 0x0D { // strip CR in CRLF
+                lineBuffer.removeLast()
+            }
+            let line = String(decoding: lineBuffer, as: UTF8.self)
+            lineBuffer.removeAll(keepingCapacity: true)
+            return processLine(line)
+        } else {
+            lineBuffer.append(byte)
+            return nil
+        }
+    }
+
+    mutating func finish() -> SSEFrame? {
+        if !lineBuffer.isEmpty {
+            if lineBuffer.last == 0x0D {
+                lineBuffer.removeLast()
+            }
+            let line = String(decoding: lineBuffer, as: UTF8.self)
+            lineBuffer.removeAll(keepingCapacity: false)
+            if let frame = processLine(line) {
+                return frame
+            }
+        }
+        return flushFrame()
+    }
+
+    private mutating func processLine(_ line: String) -> SSEFrame? {
+        if line.isEmpty {
+            return flushFrame()
+        }
+        if line.hasPrefix(":") {
+            return nil
+        }
+        if line.hasPrefix("event:") {
+            currentEvent = stripSingleLeadingSpace(String(line.dropFirst(6)))
+            return nil
+        }
+        if line.hasPrefix("data:") {
+            dataLines.append(stripSingleLeadingSpace(String(line.dropFirst(5))))
+            return nil
+        }
+        return nil
+    }
+
+    private mutating func flushFrame() -> SSEFrame? {
+        guard !dataLines.isEmpty else {
+            currentEvent = ""
+            return nil
+        }
+        let frame = SSEFrame(event: currentEvent, data: dataLines.joined(separator: "\n"))
+        currentEvent = ""
+        dataLines.removeAll(keepingCapacity: true)
+        return frame
+    }
+
+    private func stripSingleLeadingSpace(_ s: String) -> String {
+        s.hasPrefix(" ") ? String(s.dropFirst()) : s
+    }
+}
+
 // MARK: - Streamable HTTP / Legacy SSE Transport
 
 public actor StreamableHTTPMCPTransport: MCPTransport {
+    public static let protocolVersion = "2025-03-26"
+
     private let config: MCPServerConfig
     private let onLog: @Sendable (String) -> Void
     private let session: URLSession
@@ -362,11 +438,29 @@ public actor StreamableHTTPMCPTransport: MCPTransport {
         }
         self.baseURL = url
         self.isStopped = false
-        onLog("[HTTP MCP endpoint: \(url.absoluteString)]")
+        onLog("[Streamable HTTP / SSE MCP endpoint: \(url.absoluteString)]")
 
         // If the URL path ends with /sse, connect using legacy MCP SSE transport immediately.
         if url.path.lowercased().hasSuffix("/sse") {
             try await connectLegacySSE(sseURL: url)
+        }
+    }
+
+    private func applyStandardHeaders(
+        to req: inout URLRequest,
+        accept: String,
+        includeContentType: Bool
+    ) {
+        req.setValue(Self.protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+        req.setValue(accept, forHTTPHeaderField: "Accept")
+        if includeContentType {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        if let sid = sessionID {
+            req.setValue(sid, forHTTPHeaderField: "Mcp-Session-Id")
+        }
+        for (k, v) in config.headers {
+            req.setValue(v, forHTTPHeaderField: k)
         }
     }
 
@@ -394,17 +488,14 @@ public actor StreamableHTTPMCPTransport: MCPTransport {
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.timeoutInterval = timeoutSeconds
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
-        if let sid = sessionID {
-            req.setValue(sid, forHTTPHeaderField: "Mcp-Session-Id")
-        }
-        for (k, v) in config.headers {
-            req.setValue(v, forHTTPHeaderField: k)
-        }
+        applyStandardHeaders(
+            to: &req,
+            accept: "application/json, text/event-stream",
+            includeContentType: true
+        )
         req.httpBody = try JSONEncoder().encode(rpc)
 
-        let (data, response) = try await session.data(for: req)
+        let (bytes, response) = try await session.bytes(for: req)
         guard let http = response as? HTTPURLResponse else {
             throw MCPTransportError.invalidResponse("Non-HTTP response")
         }
@@ -429,15 +520,30 @@ public actor StreamableHTTPMCPTransport: MCPTransport {
         }
 
         guard (200...299).contains(http.statusCode) else {
-            let body = String(data: data, encoding: .utf8) ?? ""
+            var errBytes: [UInt8] = []
+            for try await b in bytes {
+                errBytes.append(b)
+                if errBytes.count >= 16_384 { break }
+            }
+            let body = String(decoding: errBytes, as: UTF8.self)
             throw MCPTransportError.httpError(http.statusCode, body)
         }
 
         let contentType = (http.value(forHTTPHeaderField: "Content-Type") ?? "").lowercased()
         if contentType.contains("text/event-stream") {
-            return try parseSSEResponse(data: data, expectedID: id)
+            return try await readStreamingSSEResponse(
+                bytes: bytes,
+                expectedID: id,
+                method: method,
+                timeoutSeconds: timeoutSeconds
+            )
         }
 
+        var bodyBytes: [UInt8] = []
+        for try await b in bytes {
+            bodyBytes.append(b)
+        }
+        let data = Data(bodyBytes)
         let rpcResp = try JSONDecoder().decode(JSONRPCResponse.self, from: data)
         if let err = rpcResp.error {
             throw err
@@ -450,19 +556,20 @@ public actor StreamableHTTPMCPTransport: MCPTransport {
         let rpc = JSONRPCRequest(id: nil, method: method, params: params)
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        req.setValue("application/json, text/event-stream", forHTTPHeaderField: "Accept")
-        if let sid = sessionID {
-            req.setValue(sid, forHTTPHeaderField: "Mcp-Session-Id")
-        }
-        for (k, v) in config.headers {
-            req.setValue(v, forHTTPHeaderField: k)
-        }
+        req.timeoutInterval = 15
+        applyStandardHeaders(
+            to: &req,
+            accept: "application/json, text/event-stream",
+            includeContentType: true
+        )
         req.httpBody = try JSONEncoder().encode(rpc)
         _ = try? await session.data(for: req)
     }
 
     public func stop() async {
+        let activeSessionID = sessionID
+        let activeURL = baseURL
+
         isStopped = true
         legacySSETask?.cancel()
         legacySSETask = nil
@@ -474,35 +581,75 @@ public actor StreamableHTTPMCPTransport: MCPTransport {
             cont.resume(throwing: err)
         }
         legacyPending.removeAll()
+
+        // Best-effort MCP Streamable HTTP session termination (DELETE with Mcp-Session-Id).
+        if let sid = activeSessionID, let url = activeURL {
+            var req = URLRequest(url: url)
+            req.httpMethod = "DELETE"
+            req.timeoutInterval = 3
+            req.setValue(Self.protocolVersion, forHTTPHeaderField: "MCP-Protocol-Version")
+            req.setValue(sid, forHTTPHeaderField: "Mcp-Session-Id")
+            for (k, v) in config.headers {
+                req.setValue(v, forHTTPHeaderField: k)
+            }
+            _ = try? await session.data(for: req)
+        }
     }
 
-    // MARK: - SSE Helpers
+    // MARK: - Incremental SSE Helpers
 
-    private func parseSSEResponse(data: Data, expectedID: Int) throws -> JSONValue {
-        guard let text = String(data: data, encoding: .utf8) else {
-            throw MCPTransportError.invalidResponse("Non-UTF8 SSE response")
-        }
+    private func readStreamingSSEResponse(
+        bytes: URLSession.AsyncBytes,
+        expectedID: Int,
+        method: String,
+        timeoutSeconds: Double
+    ) async throws -> JSONValue {
+        let deadline = Date().addingTimeInterval(max(1, timeoutSeconds))
+        var parser = SSEByteParser()
         var lastResult: JSONValue?
-        for rawLine in text.components(separatedBy: .newlines) {
-            let line = rawLine.trimmingCharacters(in: .whitespaces)
-            guard line.hasPrefix("data:") else { continue }
-            let jsonStr = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-            guard let jsonData = jsonStr.data(using: .utf8),
+        var lastError: JSONRPCError?
+
+        func inspectFrame(_ frame: SSEFrame) throws -> JSONValue? {
+            let trimmed = frame.data.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let jsonData = trimmed.data(using: .utf8),
                   let resp = try? JSONDecoder().decode(JSONRPCResponse.self, from: jsonData) else {
-                continue
-            }
-            if let err = resp.error {
-                throw err
+                return nil
             }
             if resp.intID == expectedID {
+                if let err = resp.error {
+                    throw err
+                }
                 return resp.result ?? .object([:])
             }
-            if let r = resp.result {
-                lastResult = r
+            if let err = resp.error {
+                lastError = err
+            } else if let result = resp.result {
+                lastResult = result
+            }
+            return nil
+        }
+
+        for try await byte in bytes {
+            if Task.isCancelled {
+                throw CancellationError()
+            }
+            if Date() >= deadline {
+                throw MCPTransportError.timeout("\(method) SSE stream timed out after \(Int(timeoutSeconds))s")
+            }
+            if let frame = parser.append(byte: byte), let matched = try inspectFrame(frame) {
+                return matched
             }
         }
-        if let r = lastResult {
-            return r
+
+        if let trailing = parser.finish(), let matched = try inspectFrame(trailing) {
+            return matched
+        }
+
+        if let err = lastError {
+            throw err
+        }
+        if let result = lastResult {
+            return result
         }
         throw MCPTransportError.invalidResponse("No matching JSON-RPC result in SSE stream")
     }
@@ -510,10 +657,11 @@ public actor StreamableHTTPMCPTransport: MCPTransport {
     private func connectLegacySSE(sseURL: URL) async throws {
         var req = URLRequest(url: sseURL)
         req.httpMethod = "GET"
-        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
-        for (k, v) in config.headers {
-            req.setValue(v, forHTTPHeaderField: k)
-        }
+        applyStandardHeaders(
+            to: &req,
+            accept: "text/event-stream",
+            includeContentType: false
+        )
 
         let (bytes, response) = try await session.bytes(for: req)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
@@ -521,32 +669,46 @@ public actor StreamableHTTPMCPTransport: MCPTransport {
             throw MCPTransportError.httpError(code, "Failed to open legacy SSE stream")
         }
 
+        if let sid = http.value(forHTTPHeaderField: "Mcp-Session-Id"), !sid.isEmpty {
+            self.sessionID = sid
+        }
+
         let endpointURL: URL = try await withCheckedThrowingContinuation { continuation in
             var resolved = false
             let logFn = self.onLog
 
             self.legacySSETask = Task { [weak self] in
-                var currentEvent = ""
-                do {
-                    for try await line in bytes.lines {
-                        if Task.isCancelled { break }
-                        if line.hasPrefix("event:") {
-                            currentEvent = line.dropFirst(6).trimmingCharacters(in: .whitespaces)
-                        } else if line.hasPrefix("data:") {
-                            let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
-                            if currentEvent == "endpoint" && !resolved {
-                                resolved = true
-                                if let resolvedURL = URL(string: payload, relativeTo: sseURL)?.absoluteURL {
-                                    continuation.resume(returning: resolvedURL)
-                                } else {
-                                    continuation.resume(throwing: MCPTransportError.invalidResponse("Bad SSE endpoint: \(payload)"))
-                                }
-                            } else if let data = payload.data(using: .utf8),
-                                      let rpcResp = try? JSONDecoder().decode(JSONRPCResponse.self, from: data) {
-                                await self?.deliverLegacyResponse(rpcResp)
-                            }
-                            currentEvent = ""
+                var parser = SSEByteParser()
+
+                func handleFrame(_ frame: SSEFrame) async {
+                    let payload = frame.data.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !payload.isEmpty else { return }
+
+                    if frame.event == "endpoint" && !resolved {
+                        resolved = true
+                        if let resolvedURL = URL(string: payload, relativeTo: sseURL)?.absoluteURL {
+                            continuation.resume(returning: resolvedURL)
+                        } else {
+                            continuation.resume(throwing: MCPTransportError.invalidResponse("Bad SSE endpoint: \(payload)"))
                         }
+                        return
+                    }
+
+                    if let data = payload.data(using: .utf8),
+                       let rpcResp = try? JSONDecoder().decode(JSONRPCResponse.self, from: data) {
+                        await self?.deliverLegacyResponse(rpcResp)
+                    }
+                }
+
+                do {
+                    for try await byte in bytes {
+                        if Task.isCancelled { break }
+                        if let frame = parser.append(byte: byte) {
+                            await handleFrame(frame)
+                        }
+                    }
+                    if let trailing = parser.finish() {
+                        await handleFrame(trailing)
                     }
                     if !resolved {
                         continuation.resume(throwing: MCPTransportError.connectionClosed("SSE stream closed before endpoint event"))
@@ -574,10 +736,12 @@ public actor StreamableHTTPMCPTransport: MCPTransport {
         let rpc = JSONRPCRequest(id: id, method: method, params: params)
         var req = URLRequest(url: postURL)
         req.httpMethod = "POST"
-        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        for (k, v) in config.headers {
-            req.setValue(v, forHTTPHeaderField: k)
-        }
+        req.timeoutInterval = timeoutSeconds
+        applyStandardHeaders(
+            to: &req,
+            accept: "application/json, text/event-stream",
+            includeContentType: true
+        )
         req.httpBody = try JSONEncoder().encode(rpc)
         let request = req
         let urlSession = self.session
@@ -587,9 +751,15 @@ public actor StreamableHTTPMCPTransport: MCPTransport {
             Task { [weak self] in
                 do {
                     let (data, resp) = try await urlSession.data(for: request)
-                    if let http = resp as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
-                        let body = String(data: data, encoding: .utf8) ?? ""
-                        await self?.failLegacyPending(id: id, error: MCPTransportError.httpError(http.statusCode, body))
+                    if let http = resp as? HTTPURLResponse {
+                        if !(200...299).contains(http.statusCode) {
+                            let body = String(data: data, encoding: .utf8) ?? ""
+                            await self?.failLegacyPending(id: id, error: MCPTransportError.httpError(http.statusCode, body))
+                        } else if !data.isEmpty,
+                                  let rpcResp = try? JSONDecoder().decode(JSONRPCResponse.self, from: data),
+                                  rpcResp.intID == id {
+                            await self?.deliverLegacyResponse(rpcResp)
+                        }
                     }
                 } catch {
                     await self?.failLegacyPending(id: id, error: error)

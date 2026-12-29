@@ -118,8 +118,10 @@ public final class AgentTodoStore: @unchecked Sendable {
 
 /// Builds compact, deterministic per-turn context addenda and extracts explicit `- [ ]` action items.
 public enum TurnContextBuilder {
-    /// Formats a structured per-turn context block containing current local and Europe/London time,
-    /// global & bot standing orders, distilled memory (bounded by `maxMemoryChars`), and top open todos.
+    /// Formats a prefix-stable per-turn context block placing static/slow-changing sections
+    /// (standing orders, distilled memory bounded by `maxMemoryChars`, and top open todos)
+    /// at the **start** and the dynamic current local / Europe/London timestamp at the **end**
+    /// so KV and CLS-v2 prompt prefix caches are preserved across consecutive turns and minutes.
     public static func buildTurnAddendum(
         now: Date = Date(),
         timeZone: TimeZone = .current,
@@ -132,25 +134,7 @@ public enum TurnContextBuilder {
     ) -> String {
         var sections: [String] = []
 
-        // 1. Temporal context (Local + Europe/London)
-        let localStamp = formatTimestamp(now, timeZone: timeZone)
-        let londonTZ = TimeZone(identifier: "Europe/London") ?? TimeZone(secondsFromGMT: 0)!
-        let londonStamp = formatTimestamp(now, timeZone: londonTZ)
-
-        var timeLines = [
-            "## Current Date & Time",
-            "- Local (\(timeZone.identifier)): \(localStamp)",
-            "- Europe/London: \(londonStamp)"
-        ]
-        if timeZone.identifier == "Europe/London" {
-            timeLines = [
-                "## Current Date & Time",
-                "- Local / Europe/London: \(londonStamp)"
-            ]
-        }
-        sections.append(timeLines.joined(separator: "\n"))
-
-        // 2. Standing Orders (authoritative rules)
+        // 1. Standing Orders (authoritative rules — stable prefix)
         let cleanGlobalOrders = trimmedNonEmpty(globalStandingOrders)
         let cleanBotOrders = trimmedNonEmpty(botStandingOrders)
         if cleanGlobalOrders != nil || cleanBotOrders != nil {
@@ -164,7 +148,7 @@ public enum TurnContextBuilder {
             sections.append(orderBlocks.joined(separator: "\n\n"))
         }
 
-        // 3. Distilled Memory (bounded by maxMemoryChars)
+        // 2. Distilled Memory (bounded by maxMemoryChars — stable prefix)
         let cleanGlobalMemory = trimmedNonEmpty(globalMemory)
         let cleanBotMemory = trimmedNonEmpty(botMemory)
         if cleanGlobalMemory != nil || cleanBotMemory != nil {
@@ -180,7 +164,7 @@ public enum TurnContextBuilder {
             sections.append("## Distilled Memory\n\n\(bounded)")
         }
 
-        // 4. Top Open Action Items
+        // 3. Top Open Action Items
         let activeTodos = openTodos
             .filter { !$0.isCompleted }
             .sorted { lhs, rhs in
@@ -220,6 +204,24 @@ public enum TurnContextBuilder {
             }
             sections.append(todoLines.joined(separator: "\n"))
         }
+
+        // 4. Dynamic Temporal Context placed at the END to avoid busting prompt prefix caches every minute
+        let localStamp = formatTimestamp(now, timeZone: timeZone)
+        let londonTZ = TimeZone(identifier: "Europe/London") ?? TimeZone(secondsFromGMT: 0)!
+        let londonStamp = formatTimestamp(now, timeZone: londonTZ)
+
+        var timeLines = [
+            "## Current Date & Time",
+            "- Local (\(timeZone.identifier)): \(localStamp)",
+            "- Europe/London: \(londonStamp)"
+        ]
+        if timeZone.identifier == "Europe/London" {
+            timeLines = [
+                "## Current Date & Time",
+                "- Local / Europe/London: \(londonStamp)"
+            ]
+        }
+        sections.append(timeLines.joined(separator: "\n"))
 
         return sections.joined(separator: "\n\n")
     }

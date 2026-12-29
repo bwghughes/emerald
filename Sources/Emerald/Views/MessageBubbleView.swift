@@ -180,11 +180,24 @@ struct MessageBubbleView: View {
                 }
 
                 // Footer metrics & actions
-                HStack(spacing: 12) {
+                HStack(spacing: 8) {
                     if let metrics = message.metrics {
-                        Text(formatMetrics(metrics))
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.tertiary)
+                        let summary = formatMetrics(metrics)
+                        if !summary.isEmpty {
+                            Text(summary)
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.tertiary)
+                        }
+                        if let cls = metrics.cls, let badge = cls.compactBadgeText {
+                            Text(badge)
+                                .font(.caption2.weight(.medium).monospacedDigit())
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1.5)
+                                .background(clsBadgeTint(for: cls).opacity(0.14))
+                                .foregroundStyle(clsBadgeTint(for: cls))
+                                .clipShape(Capsule())
+                                .help(cls.detailSummary)
+                        }
                     }
 
                     Spacer()
@@ -245,6 +258,17 @@ struct MessageBubbleView: View {
             parts.append("\(pct)% cached")
         }
         return parts.joined(separator: " · ")
+    }
+
+    private func clsBadgeTint(for cls: CLSMetrics) -> Color {
+        switch cls.route {
+        case "escalated_standard_kv":
+            return .orange
+        case "fail_closed_spill":
+            return .red
+        default:
+            return Color.emeraldAccent
+        }
     }
 }
 

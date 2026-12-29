@@ -83,6 +83,81 @@ public struct MinillmStatus: Codable, Equatable, Sendable {
         }
     }
 
+    public struct CLS: Codable, Equatable, Sendable {
+        public var mode: String?
+        public var salienceMode: String?
+        public var neocortexMode: String?
+        public var thresholdTokens: Int?
+        public var maxHippoTokens: Int?
+        public var budgetBytes: Int?
+        public var activeSessions: Int?
+        public var totalCLSRequests: Int?
+        public var coldPrefills: Int?
+        public var warmHits: Int?
+        public var diffUpdates: Int?
+        public var escalationsToStandardKV: Int?
+        public var failClosedSpills: Int?
+        public var avgNoiseShedRatio: Double?
+        public var totalRegisterBytes: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case mode
+            case salienceMode = "salience_mode"
+            case neocortexMode = "neocortex_mode"
+            case thresholdTokens = "threshold_tokens"
+            case maxHippoTokens = "max_hippo_tokens"
+            case budgetBytes = "budget_bytes"
+            case activeSessions = "active_sessions"
+            case totalCLSRequests = "total_cls_requests"
+            case coldPrefills = "cold_prefills"
+            case warmHits = "warm_hits"
+            case diffUpdates = "diff_updates"
+            case escalationsToStandardKV = "escalations_to_standard_kv"
+            case failClosedSpills = "fail_closed_spills"
+            case avgNoiseShedRatio = "avg_noise_shed_ratio"
+            case totalRegisterBytes = "total_register_bytes"
+        }
+
+        public init(
+            mode: String? = nil,
+            salienceMode: String? = nil,
+            neocortexMode: String? = nil,
+            thresholdTokens: Int? = nil,
+            maxHippoTokens: Int? = nil,
+            budgetBytes: Int? = nil,
+            activeSessions: Int? = nil,
+            totalCLSRequests: Int? = nil,
+            coldPrefills: Int? = nil,
+            warmHits: Int? = nil,
+            diffUpdates: Int? = nil,
+            escalationsToStandardKV: Int? = nil,
+            failClosedSpills: Int? = nil,
+            avgNoiseShedRatio: Double? = nil,
+            totalRegisterBytes: Int? = nil
+        ) {
+            self.mode = mode
+            self.salienceMode = salienceMode
+            self.neocortexMode = neocortexMode
+            self.thresholdTokens = thresholdTokens
+            self.maxHippoTokens = maxHippoTokens
+            self.budgetBytes = budgetBytes
+            self.activeSessions = activeSessions
+            self.totalCLSRequests = totalCLSRequests
+            self.coldPrefills = coldPrefills
+            self.warmHits = warmHits
+            self.diffUpdates = diffUpdates
+            self.escalationsToStandardKV = escalationsToStandardKV
+            self.failClosedSpills = failClosedSpills
+            self.avgNoiseShedRatio = avgNoiseShedRatio
+            self.totalRegisterBytes = totalRegisterBytes
+        }
+
+        public var isActive: Bool {
+            guard let m = mode?.lowercased() else { return false }
+            return m == "auto" || m == "force"
+        }
+    }
+
     public struct RequestSummary: Codable, Equatable, Identifiable, Sendable {
         public var id: String { reqID }
         public var reqID: String
@@ -124,6 +199,7 @@ public struct MinillmStatus: Codable, Equatable, Sendable {
     public var memory: Memory?
     public var scheduler: Scheduler?
     public var cache: Cache?
+    public var cls: CLS?
     public var activeRequests: [RequestSummary]?
     public var recentRequests: [RequestSummary]?
 
@@ -136,6 +212,7 @@ public struct MinillmStatus: Codable, Equatable, Sendable {
         case memory
         case scheduler
         case cache
+        case cls
         case activeRequests = "active_requests"
         case recentRequests = "recent_requests"
     }

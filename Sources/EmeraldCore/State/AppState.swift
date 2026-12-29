@@ -57,6 +57,14 @@ public final class AppState {
     public private(set) var hasSyncToken: Bool = false
     public private(set) var hasSyncPassphrase: Bool = false
 
+    // Streamable HTTP / SSE MCP Gateway state
+    public private(set) var hasMCPGatewayToken: Bool = false
+    public private(set) var isMCPGatewayRunning: Bool = false
+    public private(set) var mcpGatewayStatusMessage: String? = nil
+    #if os(macOS)
+    internal var mcpGatewayServer: MCPStreamableHTTPGateway?
+    #endif
+
     // Agent Brain & Relay state
     public var memoryDocuments: [MemoryDocument] = []
     public var agentTodos: [AgentTodoItem] = []
@@ -132,6 +140,11 @@ public final class AppState {
         debouncedSyncTask?.cancel()
         relayHostTask?.cancel()
         activeRelayClientTask?.cancel()
+        #if os(macOS)
+        mcpGatewayServer?.stop()
+        mcpGatewayServer = nil
+        isMCPGatewayRunning = false
+        #endif
         await mcpManager.disconnectAll()
     }
 
@@ -220,6 +233,7 @@ public final class AppState {
 
         hasSyncToken = syncSecrets.readBearerToken() != nil
         hasSyncPassphrase = syncSecrets.readEncryptionPassphrase() != nil
+        hasMCPGatewayToken = KeychainStore.hasSecret(account: KeychainStore.mcpGatewayTokenAccount)
     }
 
     // MARK: - Multi-Account Gmail Management (Keychain-Backed)
@@ -442,6 +456,12 @@ public final class AppState {
         }
 
         await syncManagedGmailMCPServer()
+        await syncMacMCPGateway()
+        #elseif os(iOS)
+        if settings.mcpGateway.autoConnectRemoteGatewayOnIOS,
+           !settings.mcpGateway.remoteGatewayURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            _ = await connectRemoteMCPGateway()
+        }
         #endif
     }
 
@@ -1124,7 +1144,7 @@ public final class AppState {
 
             let apiKey = self.resolvedAPIKey(for: profile)
             let systemPrompt = self.effectiveSystemPrompt(for: conv)
-            let historyForRequest = await self.prepareMessagesForRequest(
+            var historyForRequest = await self.prepareMessagesForRequest(
                 systemPrompt: systemPrompt,
                 messages: conv.messages,
                 profile: profile,
@@ -1135,60 +1155,87 @@ public final class AppState {
             var completedToolCalls: [StreamedToolCall] = []
             var receivedAnyOutput = false
             var streamError: Error?
+            var hasRetriedCLSSpill = false
 
-            let stream = self.router.streamHTTPCompletion(
-                profile: profile,
-                apiKey: apiKey,
-                model: model,
-                systemPrompt: systemPrompt,
-                messages: historyForRequest,
-                tools: tools,
-                generation: generation,
-                requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil
-            )
+            while true {
+                completedToolCalls = []
+                receivedAnyOutput = false
+                streamError = nil
 
-            do {
-                for try await event in stream {
-                    if Task.isCancelled { break }
-                    switch event {
-                    case .contentDelta(let delta):
-                        receivedAnyOutput = true
-                        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                            msg.content += delta
-                        }
-                    case .reasoningDelta(let delta):
-                        receivedAnyOutput = true
-                        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                            msg.reasoning += delta
-                        }
-                    case .toolCallsUpdated(let streamedCalls):
-                        receivedAnyOutput = true
-                        let records = self.makeToolCallRecords(from: streamedCalls)
-                        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                            msg.toolCalls = records
-                        }
-                    case .metricsUpdated(let metrics):
-                        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                            msg.metrics = metrics
-                        }
-                    case .finished(_, let toolCalls, let metrics):
-                        completedToolCalls = toolCalls
-                        self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
-                            if let m = metrics { msg.metrics = m }
-                            if !toolCalls.isEmpty {
-                                msg.toolCalls = self.makeToolCallRecords(from: toolCalls)
+                let stream = self.router.streamHTTPCompletion(
+                    profile: profile,
+                    apiKey: apiKey,
+                    model: model,
+                    systemPrompt: systemPrompt,
+                    messages: historyForRequest,
+                    tools: tools,
+                    generation: generation,
+                    requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil,
+                    sessionID: conversationID.uuidString
+                )
+
+                do {
+                    for try await event in stream {
+                        if Task.isCancelled { break }
+                        switch event {
+                        case .contentDelta(let delta):
+                            receivedAnyOutput = true
+                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                                msg.content += delta
+                            }
+                        case .reasoningDelta(let delta):
+                            receivedAnyOutput = true
+                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                                msg.reasoning += delta
+                            }
+                        case .toolCallsUpdated(let streamedCalls):
+                            receivedAnyOutput = true
+                            let records = self.makeToolCallRecords(from: streamedCalls)
+                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                                msg.toolCalls = records
+                            }
+                        case .metricsUpdated(let metrics):
+                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                                msg.metrics = metrics
+                            }
+                        case .finished(_, let toolCalls, let metrics):
+                            completedToolCalls = toolCalls
+                            self.mutateMessage(id: assistantMsgID, in: conversationID) { msg in
+                                if let m = metrics { msg.metrics = m }
+                                if !toolCalls.isEmpty {
+                                    msg.toolCalls = self.makeToolCallRecords(from: toolCalls)
+                                }
                             }
                         }
                     }
+                } catch is CancellationError {
+                    self.persistConversation(id: conversationID)
+                    return .failed
+                } catch let err as LLMClientError where err.errorDescription == LLMClientError.cancelled.errorDescription {
+                    self.persistConversation(id: conversationID)
+                    return .failed
+                } catch {
+                    streamError = error
                 }
-            } catch is CancellationError {
-                self.persistConversation(id: conversationID)
-                return .failed
-            } catch let err as LLMClientError where err.errorDescription == LLMClientError.cancelled.errorDescription {
-                self.persistConversation(id: conversationID)
-                return .failed
-            } catch {
-                streamError = error
+
+                if case .clsSpillCapacityExceeded = streamError as? LLMClientError,
+                   !hasRetriedCLSSpill,
+                   !receivedAnyOutput,
+                   !Task.isCancelled,
+                   let compacted = await self.forceCompactForCLSSpill(
+                       conversationID: conversationID,
+                       trailingAssistantMsgID: assistantMsgID,
+                       systemPrompt: systemPrompt,
+                       messages: historyForRequest,
+                       profile: profile,
+                       apiKey: apiKey,
+                       model: model
+                   ) {
+                    hasRetriedCLSSpill = true
+                    historyForRequest = compacted
+                    continue
+                }
+                break
             }
 
             if let error = streamError {
@@ -1275,7 +1322,7 @@ public final class AppState {
                     }
                     let trimmedText = ContextCompactor.trimToolOutput(
                         rawText.isEmpty ? "(empty tool result)" : rawText,
-                        maxChars: self.settings.contextBudget.maxToolResultChars
+                        maxChars: self.effectiveContextBudgetConfig(for: profile).maxToolResultChars
                     )
                     let elapsed = Date().timeIntervalSince(start) * 1000.0
                     self.updateToolCall(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in
@@ -1782,5 +1829,15 @@ public final class AppState {
 
     internal func setIsGenerating(_ value: Bool) {
         self.isGenerating = value
+    }
+
+    // Internal bridges for AppStateMCPGateway extension
+    internal func setHasMCPGatewayToken(_ value: Bool) {
+        self.hasMCPGatewayToken = value
+    }
+
+    internal func setMCPGatewayRunning(_ running: Bool, message: String?) {
+        self.isMCPGatewayRunning = running
+        self.mcpGatewayStatusMessage = message
     }
 }

@@ -710,7 +710,7 @@ extension AppState {
             appendMessageToConversation(assistantMsg, conversationID: conversationID)
 
             let apiKey = resolvedAPIKey(for: profile)
-            let preparedMessages = await prepareMessagesForRequest(
+            var preparedMessages = await prepareMessagesForRequest(
                 systemPrompt: systemPrompt,
                 messages: conv.messages,
                 profile: profile,
@@ -720,45 +720,71 @@ extension AppState {
             var completedToolCalls: [StreamedToolCall] = []
             var receivedOutput = false
             var streamError: Error?
+            var hasRetriedCLSSpill = false
 
-            let stream = router.streamHTTPCompletion(
-                profile: profile,
-                apiKey: apiKey,
-                model: model,
-                systemPrompt: systemPrompt,
-                messages: preparedMessages,
-                tools: tools,
-                generation: generation,
-                requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil
-            )
+            while true {
+                completedToolCalls = []
+                receivedOutput = false
+                streamError = nil
 
-            do {
-                for try await event in stream {
-                    switch event {
-                    case .contentDelta(let delta):
-                        receivedOutput = true
-                        mutateMessageByID(assistantMsgID, in: conversationID) { $0.content += delta }
-                    case .reasoningDelta(let delta):
-                        receivedOutput = true
-                        mutateMessageByID(assistantMsgID, in: conversationID) { $0.reasoning += delta }
-                    case .toolCallsUpdated(let streamedCalls):
-                        receivedOutput = true
-                        let records = makeToolCallRecordsPublic(from: streamedCalls)
-                        mutateMessageByID(assistantMsgID, in: conversationID) { $0.toolCalls = records }
-                    case .metricsUpdated(let metrics):
-                        mutateMessageByID(assistantMsgID, in: conversationID) { $0.metrics = metrics }
-                    case .finished(_, let toolCalls, let metrics):
-                        completedToolCalls = toolCalls
-                        mutateMessageByID(assistantMsgID, in: conversationID) { msg in
-                            if let m = metrics { msg.metrics = m }
-                            if !toolCalls.isEmpty {
-                                msg.toolCalls = self.makeToolCallRecordsPublic(from: toolCalls)
+                let stream = router.streamHTTPCompletion(
+                    profile: profile,
+                    apiKey: apiKey,
+                    model: model,
+                    systemPrompt: systemPrompt,
+                    messages: preparedMessages,
+                    tools: tools,
+                    generation: generation,
+                    requestTimeoutSeconds: iteration == 0 ? requestTimeoutSeconds : nil,
+                    sessionID: conversationID.uuidString
+                )
+
+                do {
+                    for try await event in stream {
+                        switch event {
+                        case .contentDelta(let delta):
+                            receivedOutput = true
+                            mutateMessageByID(assistantMsgID, in: conversationID) { $0.content += delta }
+                        case .reasoningDelta(let delta):
+                            receivedOutput = true
+                            mutateMessageByID(assistantMsgID, in: conversationID) { $0.reasoning += delta }
+                        case .toolCallsUpdated(let streamedCalls):
+                            receivedOutput = true
+                            let records = makeToolCallRecordsPublic(from: streamedCalls)
+                            mutateMessageByID(assistantMsgID, in: conversationID) { $0.toolCalls = records }
+                        case .metricsUpdated(let metrics):
+                            mutateMessageByID(assistantMsgID, in: conversationID) { $0.metrics = metrics }
+                        case .finished(_, let toolCalls, let metrics):
+                            completedToolCalls = toolCalls
+                            mutateMessageByID(assistantMsgID, in: conversationID) { msg in
+                                if let m = metrics { msg.metrics = m }
+                                if !toolCalls.isEmpty {
+                                    msg.toolCalls = self.makeToolCallRecordsPublic(from: toolCalls)
+                                }
                             }
                         }
                     }
+                } catch {
+                    streamError = error
                 }
-            } catch {
-                streamError = error
+
+                if case .clsSpillCapacityExceeded = streamError as? LLMClientError,
+                   !hasRetriedCLSSpill,
+                   !receivedOutput,
+                   let compacted = await forceCompactForCLSSpill(
+                       conversationID: conversationID,
+                       trailingAssistantMsgID: assistantMsgID,
+                       systemPrompt: systemPrompt,
+                       messages: preparedMessages,
+                       profile: profile,
+                       apiKey: apiKey,
+                       model: model
+                   ) {
+                    hasRetriedCLSSpill = true
+                    preparedMessages = compacted
+                    continue
+                }
+                break
             }
 
             if let error = streamError {
@@ -833,7 +859,7 @@ extension AppState {
                     }
                     let trimmedText = ContextCompactor.trimToolOutput(
                         rawText.isEmpty ? "(empty tool result)" : rawText,
-                        maxChars: settings.contextBudget.maxToolResultChars
+                        maxChars: effectiveContextBudgetConfig(for: profile).maxToolResultChars
                     )
                     let elapsed = Date().timeIntervalSince(start) * 1000.0
                     updateToolCallByID(at: tcIdx, in: assistantMsgID, conversationID: conversationID) { tc in

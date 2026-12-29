@@ -211,6 +211,11 @@ struct ServerStatusPopoverView: View {
                 )
             }
 
+            if let cls = status.cls {
+                Divider()
+                clsSectionView(cls)
+            }
+
             if let recent = status.recentRequests?.first {
                 Divider()
                 HStack {
@@ -238,6 +243,69 @@ struct ServerStatusPopoverView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func clsSectionView(_ cls: MinillmStatus.CLS) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text("Hybrid CLS-v2")
+                    .font(.caption.weight(.semibold))
+                if let mode = cls.mode, !mode.isEmpty {
+                    Text(mode.uppercased())
+                        .font(.caption2.weight(.semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background((cls.isActive ? Color.emeraldAccent : Color.secondary).opacity(0.16))
+                        .foregroundStyle(cls.isActive ? Color.emeraldAccent : .secondary)
+                        .clipShape(Capsule())
+                }
+                Spacer()
+                let neo = cls.neocortexMode ?? "off"
+                let sal = cls.salienceMode ?? "hybrid"
+                Text("\(neo) · \(sal)")
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(.secondary)
+            }
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                MetricTile(
+                    label: "Active Sessions",
+                    value: "\(cls.activeSessions ?? 0) (\(cls.totalCLSRequests ?? 0) req)"
+                )
+                MetricTile(
+                    label: "Warm / Diff Hits",
+                    value: "\(cls.warmHits ?? 0) warm · \(cls.diffUpdates ?? 0) diff"
+                )
+                MetricTile(
+                    label: "Avg Noise Shed",
+                    value: cls.avgNoiseShedRatio.map { String(format: "%.0f%%", $0 * 100.0) } ?? "—"
+                )
+                MetricTile(
+                    label: "Register Size",
+                    value: Self.formatByteCount(cls.totalRegisterBytes ?? 0)
+                )
+                MetricTile(
+                    label: "Escalations / 422",
+                    value: "\(cls.escalationsToStandardKV ?? 0) esc · \(cls.failClosedSpills ?? 0) spill"
+                )
+                if let threshold = cls.thresholdTokens {
+                    MetricTile(
+                        label: "Trigger / Hippo",
+                        value: "\(threshold / 1024)k · \(cls.maxHippoTokens ?? 0)"
+                    )
+                }
+            }
+        }
+    }
+
+    private static func formatByteCount(_ bytes: Int) -> String {
+        if bytes <= 0 { return "0 B" }
+        if bytes < 1024 { return "\(bytes) B" }
+        if bytes < 1024 * 1024 {
+            return String(format: "%.1f KB", Double(bytes) / 1024.0)
+        }
+        return String(format: "%.2f MB", Double(bytes) / (1024.0 * 1024.0))
     }
 }
 

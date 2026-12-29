@@ -96,6 +96,121 @@ public struct ToolCallRecord: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+/// Per-request Hybrid CLS-v2 telemetry decoded from `minillm` `timings.cls`
+/// (and HTTP 422 `error.cls` fail-closed spill responses).
+/// All fields are optional for full backwards compatibility with saved conversations.
+public struct CLSMetrics: Codable, Hashable, Sendable {
+    public var route: String?
+    public var neocortexMode: String?
+    public var salienceMode: String?
+    public var sourceTokens: Int?
+    public var hippoTokens: Int?
+    public var registerBytes: Int?
+    public var noiseShedRatio: Double?
+    public var deltanetChunksFed: Int?
+    public var deltanetChunksSkipped: Int?
+    public var spillOutcome: String?
+    public var shouldEscalate: Bool?
+    public var escalated: Bool?
+
+    enum CodingKeys: String, CodingKey {
+        case route
+        case neocortexMode = "neocortex_mode"
+        case salienceMode = "salience_mode"
+        case sourceTokens = "source_tokens"
+        case hippoTokens = "hippo_tokens"
+        case registerBytes = "register_bytes"
+        case noiseShedRatio = "noise_shed_ratio"
+        case deltanetChunksFed = "deltanet_chunks_fed"
+        case deltanetChunksSkipped = "deltanet_chunks_skipped"
+        case spillOutcome = "spill_outcome"
+        case shouldEscalate = "should_escalate"
+        case escalated
+    }
+
+    public init(
+        route: String? = nil,
+        neocortexMode: String? = nil,
+        salienceMode: String? = nil,
+        sourceTokens: Int? = nil,
+        hippoTokens: Int? = nil,
+        registerBytes: Int? = nil,
+        noiseShedRatio: Double? = nil,
+        deltanetChunksFed: Int? = nil,
+        deltanetChunksSkipped: Int? = nil,
+        spillOutcome: String? = nil,
+        shouldEscalate: Bool? = nil,
+        escalated: Bool? = nil
+    ) {
+        self.route = route
+        self.neocortexMode = neocortexMode
+        self.salienceMode = salienceMode
+        self.sourceTokens = sourceTokens
+        self.hippoTokens = hippoTokens
+        self.registerBytes = registerBytes
+        self.noiseShedRatio = noiseShedRatio
+        self.deltanetChunksFed = deltanetChunksFed
+        self.deltanetChunksSkipped = deltanetChunksSkipped
+        self.spillOutcome = spillOutcome
+        self.shouldEscalate = shouldEscalate
+        self.escalated = escalated
+    }
+
+    /// `true` when the request took a Hybrid CLS-v2 route (anything other than plain `standard_kv`).
+    public var isCLSRoute: Bool {
+        guard let route, !route.isEmpty else { return false }
+        return route != "standard_kv"
+    }
+
+    /// Compact UI badge label for CLS routes (e.g. `CLS warm`, `CLS diff`, `CLS 62% shed`, `CLS escalated`).
+    public var compactBadgeText: String? {
+        guard let route, isCLSRoute else { return nil }
+        switch route {
+        case "cls_v2_warm":
+            return "CLS warm"
+        case "cls_v2_diff":
+            return "CLS diff"
+        case "cls_v2_cold":
+            if let shed = noiseShedRatio, shed > 0 {
+                let pct = Int((shed * 100.0).rounded())
+                return "CLS \(pct)% shed"
+            }
+            return "CLS cold"
+        case "escalated_standard_kv":
+            return "CLS escalated"
+        case "fail_closed_spill":
+            return "CLS spill"
+        default:
+            return "CLS \(route)"
+        }
+    }
+
+    /// Detailed tooltip string summarizing CLS route, token compression, noise shedding, and register size.
+    public var detailSummary: String {
+        var parts: [String] = []
+        if let route { parts.append("Route: \(route)") }
+        if let neo = neocortexMode, let sal = salienceMode {
+            parts.append("Engine: \(neo)/\(sal)")
+        }
+        if let src = sourceTokens, let hip = hippoTokens {
+            parts.append("Tokens: \(src) → \(hip) hippo")
+        }
+        if let shed = noiseShedRatio {
+            parts.append(String(format: "Noise shed: %.0f%%", shed * 100.0))
+        }
+        if let reg = registerBytes {
+            parts.append("Register: \(reg) B")
+        }
+        if let fed = deltanetChunksFed, let skipped = deltanetChunksSkipped {
+            parts.append("DeltaNet chunks: \(fed) fed / \(skipped) skipped")
+        }
+        if let outcome = spillOutcome {
+            parts.append("Spill: \(outcome)")
+        }
+        return parts.joined(separator: " · ")
+    }
+}
+
 public struct MessageMetrics: Codable, Hashable, Sendable {
     public var promptTokens: Int?
     public var cachedTokens: Int?
@@ -104,6 +219,7 @@ public struct MessageMetrics: Codable, Hashable, Sendable {
     public var decodeTokensPerSecond: Double?
     public var prefillTokensPerSecond: Double?
     public var durationMs: Double?
+    public var cls: CLSMetrics?
 
     public init(
         promptTokens: Int? = nil,
@@ -112,7 +228,8 @@ public struct MessageMetrics: Codable, Hashable, Sendable {
         reasoningTokens: Int? = nil,
         decodeTokensPerSecond: Double? = nil,
         prefillTokensPerSecond: Double? = nil,
-        durationMs: Double? = nil
+        durationMs: Double? = nil,
+        cls: CLSMetrics? = nil
     ) {
         self.promptTokens = promptTokens
         self.cachedTokens = cachedTokens
@@ -121,6 +238,7 @@ public struct MessageMetrics: Codable, Hashable, Sendable {
         self.decodeTokensPerSecond = decodeTokensPerSecond
         self.prefillTokensPerSecond = prefillTokensPerSecond
         self.durationMs = durationMs
+        self.cls = cls
     }
 }
 
