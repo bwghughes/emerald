@@ -8,7 +8,23 @@ import UIKit
 // MARK: - Cross-Platform EmeraldUI Theme & Surface Helpers
 
 public extension Color {
-    static let emeraldAccent = Color(red: 0.06, green: 0.72, blue: 0.51)
+    static let emeraldAccent: Color = {
+        #if os(macOS)
+        Color(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor(srgbRed: 0.22, green: 0.83, blue: 0.64, alpha: 1)
+                : NSColor(srgbRed: 0, green: 0.46, blue: 0.34, alpha: 1)
+        })
+        #elseif canImport(UIKit)
+        Color(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 0.22, green: 0.83, blue: 0.64, alpha: 1)
+                : UIColor(red: 0, green: 0.46, blue: 0.34, alpha: 1)
+        })
+        #else
+        Color.accentColor
+        #endif
+    }()
 
     static var emeraldCardBackground: Color {
         #if os(macOS)
@@ -72,21 +88,17 @@ public struct ThinkingDisclosureView: View {
                     Image(systemName: "brain")
                         .font(.caption)
                         .foregroundStyle(Color.emeraldAccent)
-                    Text(isStreaming ? "Thinking..." : "Thinking")
+                    Text(isStreaming ? "Thinking…" : "Thinking")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(.secondary)
                     if isStreaming {
                         ProgressView()
                             .controlSize(.mini)
-                    } else {
-                        Text("(\(reasoning.count) chars)")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
                     }
                     Spacer()
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
+                .padding(.horizontal, isExpanded ? 10 : 0)
+                .padding(.vertical, 8)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -106,14 +118,7 @@ public struct ThinkingDisclosureView: View {
                 .frame(maxHeight: 260)
             }
         }
-        .background(Color.primary.opacity(0.035))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .emeraldLiquidSheen(cornerRadius: 8, intensity: isExpanded ? 0.22 : 0.14)
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        )
-        .emeraldIridescentBorder(cornerRadius: 8, lineWidth: 1.35, isActive: isStreaming)
+        .background(isExpanded ? Color.primary.opacity(0.045) : Color.clear, in: RoundedRectangle(cornerRadius: 12))
         .onAppear {
             if !didInitialize {
                 isExpanded = expandedByDefault

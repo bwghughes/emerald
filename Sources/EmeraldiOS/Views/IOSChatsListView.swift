@@ -22,7 +22,7 @@ struct IOSChatsListView: View {
                             HStack(spacing: 10) {
                                 ProgressView()
                                     .controlSize(.small)
-                                Text("Syncing with Cloudflare...")
+                                Text("Syncing…")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                             }
@@ -30,7 +30,7 @@ struct IOSChatsListView: View {
 
                         ForEach(appState.filteredConversations) { conversation in
                             NavigationLink(value: conversation.id) {
-                                IOSConversationRow(conversation: conversation)
+                                ConversationRow(conversation: conversation)
                             }
                             .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                 Button(role: .destructive) {
@@ -49,7 +49,7 @@ struct IOSChatsListView: View {
                             }
                         }
                     }
-                    .listStyle(.insetGrouped)
+                    .listStyle(.plain)
                     .refreshable {
                         if appState.settings.syncConfig.isEnabled {
                             await appState.syncNow()
@@ -59,7 +59,7 @@ struct IOSChatsListView: View {
                     }
                 }
             }
-            .navigationTitle(appState.activeBot.name)
+            .navigationTitle("Chats")
             .navigationBarTitleDisplayMode(.large)
             .searchable(
                 text: $state.searchQuery,
@@ -167,75 +167,6 @@ struct IOSChatsListView: View {
                 .buttonStyle(.borderedProminent)
                 .tint(Color.emeraldAccent)
             }
-        }
-    }
-}
-
-// MARK: - Shared Conversation Row
-
-struct IOSConversationRow: View {
-    let conversation: Conversation
-
-    private var previewText: String {
-        if let lastVisible = conversation.messages.last(where: {
-            ($0.role == .user || $0.role == .assistant) && !$0.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }) {
-            return lastVisible.content
-                .replacingOccurrences(of: "\n", with: " ")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        return "No messages yet"
-    }
-
-    private var visibleMessageCount: Int {
-        conversation.messages.filter { $0.role == .user || $0.role == .assistant }.count
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(conversation.title)
-                    .font(.headline)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text(Self.formattedTimestamp(conversation.updatedAt))
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .monospacedDigit()
-            }
-
-            Text(previewText)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-
-            if visibleMessageCount > 0 || conversation.modelOverride != nil {
-                HStack(spacing: 8) {
-                    if visibleMessageCount > 0 {
-                        Text("\(visibleMessageCount) msg\(visibleMessageCount == 1 ? "" : "s")")
-                            .font(.caption2.monospacedDigit())
-                            .foregroundStyle(.tertiary)
-                    }
-                    if let override = conversation.modelOverride, !override.isEmpty {
-                        Text(override.replacingOccurrences(of: ".gguf", with: ""))
-                            .font(.caption2)
-                            .foregroundStyle(Color.emeraldAccent)
-                            .lineLimit(1)
-                    }
-                }
-            }
-        }
-        .padding(.vertical, 3)
-    }
-
-    private static func formattedTimestamp(_ date: Date) -> String {
-        let cal = Calendar.current
-        if cal.isDateInToday(date) {
-            return date.formatted(date: .omitted, time: .shortened)
-        } else if cal.isDateInYesterday(date) {
-            return "Yesterday"
-        } else {
-            return date.formatted(date: .abbreviated, time: .omitted)
         }
     }
 }

@@ -67,18 +67,7 @@ struct MessageBubbleView: View {
                     }
                     .frame(minWidth: 320, maxWidth: 580)
                 } else if !message.content.isEmpty {
-                    Text(message.content)
-                        .font(.body)
-                        .lineSpacing(3)
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(Color.emeraldAccent.opacity(0.14))
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .strokeBorder(Color.emeraldAccent.opacity(0.28), lineWidth: 1)
-                        )
+                    UserMessageBubble(content: message.content)
                 }
 
                 HStack(spacing: 10) {
@@ -113,15 +102,11 @@ struct MessageBubbleView: View {
 
     private var assistantMessageView: some View {
         HStack(alignment: .top, spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(Color.emeraldAccent.opacity(0.15))
-                    .frame(width: 28, height: 28)
-                Image(systemName: "diamond.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.emeraldAccent)
-            }
-            .padding(.top, 2)
+            Image(systemName: appState.activeBot.iconName)
+                .font(.body)
+                .foregroundStyle(Color.emeraldAccent)
+                .frame(width: 20)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 10) {
                 // Collapsible Thinking block

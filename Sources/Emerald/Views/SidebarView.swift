@@ -14,96 +14,57 @@ struct SidebarView: View {
         @Bindable var state = appState
 
         VStack(spacing: 0) {
-            // Bots selector on LHS
-            VStack(alignment: .leading, spacing: 4) {
-                Text("BOTS")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 14)
-                    .padding(.top, 10)
-                    .padding(.bottom, 2)
-
-                ForEach(appState.settings.bots) { bot in
-                    SidebarBotRow(
-                        bot: bot,
-                        isSelected: appState.activeBot.id == bot.id,
-                        onSelect: {
-                            appState.selectBot(id: bot.id)
-                        },
-                        onOpenSettings: {
-                            appState.botSettingsSheetTargetID = bot.id
-                        }
-                    )
+            List(selection: $state.selectedConversationID) {
+                Section("Bots") {
+                    ForEach(appState.settings.bots) { bot in
+                        SidebarBotRow(bot: bot, isSelected: appState.activeBot.id == bot.id)
+                            .selectionDisabled()
+                    }
                 }
-            }
-            .padding(.bottom, 8)
 
-            Divider()
-
-            // Search box
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                TextField("Search \(appState.activeBot.name) chats (⌘K)", text: $state.searchQuery)
-                    .textFieldStyle(.plain)
-                    .focused($isSearchFocused)
-                if !appState.searchQuery.isEmpty {
-                    Button {
-                        appState.searchQuery = ""
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.caption)
+                Section("Chats") {
+                    if appState.filteredConversations.isEmpty {
+                        Text(appState.searchQuery.isEmpty ? "No chats yet" : "No matching chats")
                             .foregroundStyle(.secondary)
                     }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 6)
-            .background(Color.primary.opacity(0.06))
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .padding(.horizontal, 12)
-            .padding(.top, 8)
-            .padding(.bottom, 8)
-
-            // Conversation list
-            List(selection: $state.selectedConversationID) {
-                ForEach(appState.filteredConversations) { conv in
-                    SidebarConversationRow(conversation: conv)
-                        .tag(conv.id)
-                        .contextMenu {
-                            Button {
-                                renamingConversation = conv
-                                renameDraft = conv.title
-                            } label: {
-                                Label("Rename...", systemImage: "pencil")
-                            }
-
-                            Menu("Export") {
+                    ForEach(appState.filteredConversations) { conv in
+                        ConversationRow(conversation: conv)
+                            .tag(conv.id)
+                            .contextMenu {
                                 Button {
-                                    exportConversation(conv, format: .markdown)
+                                    renamingConversation = conv
+                                    renameDraft = conv.title
                                 } label: {
-                                    Label("Export as Markdown (.md)", systemImage: "doc.richtext")
+                                    Label("Rename...", systemImage: "pencil")
                                 }
-                                Button {
-                                    exportConversation(conv, format: .json)
+
+                                Menu("Export") {
+                                    Button {
+                                        exportConversation(conv, format: .markdown)
+                                    } label: {
+                                        Label("Export as Markdown (.md)", systemImage: "doc.richtext")
+                                    }
+                                    Button {
+                                        exportConversation(conv, format: .json)
+                                    } label: {
+                                        Label("Export as JSON (.json)", systemImage: "curlybraces")
+                                    }
+                                }
+
+                                Divider()
+
+                                Button(role: .destructive) {
+                                    appState.deleteConversation(id: conv.id)
                                 } label: {
-                                    Label("Export as JSON (.json)", systemImage: "curlybraces")
+                                    Label("Delete", systemImage: "trash")
                                 }
                             }
-
-                            Divider()
-
-                            Button(role: .destructive) {
-                                appState.deleteConversation(id: conv.id)
-                            } label: {
-                                Label("Delete", systemImage: "trash")
-                            }
-                        }
+                    }
                 }
             }
             .listStyle(.sidebar)
+            .searchable(text: $state.searchQuery, placement: .sidebar, prompt: "Search chats")
+            .searchFocused($isSearchFocused)
 
             Divider()
 
@@ -124,7 +85,7 @@ struct SidebarView: View {
                         Text(appState.enabledScheduledTaskCount == 0
                              ? "Schedules"
                              : "Schedules (\(appState.enabledScheduledTaskCount))")
-                            .font(.caption)
+                            .font(.callout)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -135,15 +96,17 @@ struct SidebarView: View {
 
                 let connected = appState.mcpManager.connectedServerCount
                 let total = appState.mcpManager.servers.count
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(connected > 0 ? Color.emeraldAccent : Color.secondary.opacity(0.4))
-                        .frame(width: 6, height: 6)
-                    Text(total == 0 ? "MCP" : "\(connected)/\(total)")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                if total > 0 {
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(connected > 0 ? Color.emeraldAccent : Color.secondary)
+                            .frame(width: 6, height: 6)
+                        Text("\(connected)/\(total)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .help("\(connected) of \(total) MCP servers connected")
                 }
-                .help(total == 0 ? "No MCP servers connected" : "\(connected) of \(total) MCP servers connected")
 
                 SettingsLink {
                     Image(systemName: "gearshape")
@@ -199,73 +162,52 @@ private struct SidebarBotRow: View {
     @Environment(AppState.self) private var appState
     let bot: BotConfig
     let isSelected: Bool
-    let onSelect: () -> Void
-    let onOpenSettings: () -> Void
-
     @State private var isHovering = false
 
     var body: some View {
-        HStack(spacing: 9) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(isSelected ? Color.emeraldAccent : Color.emeraldAccent.opacity(0.14))
-                    .frame(width: 26, height: 26)
-                Image(systemName: bot.iconName)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isSelected ? .white : Color.emeraldAccent)
-            }
-
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 5) {
+        HStack(spacing: 6) {
+            Button {
+                appState.selectBot(id: bot.id)
+            } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: bot.iconName)
+                        .foregroundStyle(isSelected ? Color.emeraldAccent : .secondary)
+                        .frame(width: 20)
                     Text(bot.name)
-                        .font(.callout.weight(.semibold))
+                        .fontWeight(isSelected ? .semibold : .regular)
                         .lineLimit(1)
-                    if bot.kind == .banking {
+                    if bot.kind == .banking || bot.kind == .mail {
                         Circle()
-                            .fill(bankingStatusColor)
+                            .fill(bot.kind == .banking ? bankingStatusColor : mailStatusColor)
                             .frame(width: 6, height: 6)
-                    } else if bot.kind == .mail {
-                        Circle()
-                            .fill(mailStatusColor)
-                            .frame(width: 6, height: 6)
-                    } else if bot.gmailAccess.enabled && !appState.authorizedGmailAccounts(for: bot).isEmpty {
-                        Image(systemName: "envelope.fill")
-                            .font(.system(size: 8))
-                            .foregroundStyle(Color.emeraldAccent.opacity(0.85))
+                    }
+                    Spacer(minLength: 0)
+                    if isSelected {
+                        Image(systemName: "checkmark")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(Color.emeraldAccent)
                     }
                 }
-                Text(botSubtitle)
-                    .font(.caption2)
+                .frame(minHeight: 26)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .help(botSubtitle)
+
+            Button {
+                appState.botSettingsSheetTargetID = bot.id
+            } label: {
+                Image(systemName: "slider.horizontal.3")
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .frame(width: 22, height: 24)
+                    .contentShape(Rectangle())
             }
-
-            Spacer(minLength: 4)
-
-            if isHovering || bot.kind == .banking || bot.kind == .mail {
-                Button {
-                    onOpenSettings()
-                } label: {
-                    Image(systemName: "slider.horizontal.3")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.borderless)
-                .help("\(bot.name) Bot Settings")
-            }
+            .buttonStyle(.plain)
+            .opacity(isSelected || isHovering ? 1 : 0)
+            .help("\(bot.name) Settings")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .background(isSelected ? Color.emeraldAccent.opacity(0.14) : (isHovering ? Color.primary.opacity(0.05) : Color.clear))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .padding(.horizontal, 8)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            onSelect()
-        }
-        .onHover { hovering in
-            isHovering = hovering
-        }
+        .onHover { isHovering = $0 }
     }
 
     private var bankingStatusColor: Color {
@@ -309,27 +251,5 @@ private struct SidebarBotRow: View {
             return "Add Starling token in settings"
         }
         return bot.subtitle
-    }
-}
-
-private struct SidebarConversationRow: View {
-    let conversation: Conversation
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(conversation.title)
-                .font(.callout.weight(.medium))
-                .lineLimit(1)
-            HStack(spacing: 6) {
-                let count = conversation.messages.filter { $0.role == .user || $0.role == .assistant }.count
-                Text(count == 0 ? "Empty" : "\(count) msg\(count == 1 ? "" : "s")")
-                Text("·")
-                Text(conversation.updatedAt, style: .relative)
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-        }
-        .padding(.vertical, 3)
     }
 }

@@ -55,6 +55,7 @@ struct MainView: View {
                 } label: {
                     Label("Export", systemImage: "square.and.arrow.up")
                 }
+                .disabled(appState.selectedConversation == nil)
                 .help("Export Conversation")
 
                 Button {
@@ -182,28 +183,27 @@ private struct EndpointAndModelPicker: View {
                 Image(systemName: profileIcon(for: activeProfile))
                     .font(.caption)
                     .foregroundStyle(Color.emeraldAccent)
-                Text(activeProfile.isOnDevice ? "Apple On-Device" : currentModel.replacingOccurrences(of: ".gguf", with: ""))
+                Text(activeProfile.isOnDevice ? "Apple On-Device" : toolbarModelName(currentModel))
                     .font(.callout.weight(.medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .frame(maxWidth: 240)
+                    .frame(maxWidth: 170)
                 if fallback != nil {
                     Image(systemName: "shield.lefthalf.filled")
                         .font(.caption2)
                         .foregroundStyle(Color.emeraldAccent)
                         .help("Automatic failover enabled")
                 }
-                Image(systemName: "chevron.down")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(Color.primary.opacity(0.05))
-            .clipShape(RoundedRectangle(cornerRadius: 7))
         }
         .menuStyle(.borderlessButton)
-        .fixedSize()
+        .tint(.primary)
+        .help("\(activeProfile.name) · \(currentModel)")
+    }
+
+    private func toolbarModelName(_ model: String) -> String {
+        // Keep shard numbers in the picker, out of the compact toolbar label.
+        model.replacingOccurrences(of: #"(-[0-9]{5}-of-[0-9]{5})?\.gguf$"#, with: "", options: .regularExpression)
     }
 
     private func profileIcon(for profile: EndpointProfile) -> String {

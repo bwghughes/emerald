@@ -114,15 +114,9 @@ struct IOSRootView: View {
                                     .font(.body)
                                     .foregroundStyle(bot.id == appState.activeBot.id ? Color.emeraldAccent : .secondary)
                                     .frame(width: 24)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(bot.name)
-                                        .font(.body.weight(bot.id == appState.activeBot.id ? .semibold : .regular))
-                                        .foregroundStyle(.primary)
-                                    Text(bot.subtitle)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
+                                Text(bot.name)
+                                    .fontWeight(bot.id == appState.activeBot.id ? .semibold : .regular)
+                                    .foregroundStyle(.primary)
                                 Spacer()
                                 if bot.id == appState.activeBot.id {
                                     Image(systemName: "checkmark")
@@ -144,7 +138,7 @@ struct IOSRootView: View {
                             .foregroundStyle(.secondary)
                     } else {
                         ForEach(appState.filteredConversations) { conv in
-                            IOSConversationRow(conversation: conv)
+                            ConversationRow(conversation: conv)
                                 .tag(IPadDetailSelection.chat(conv.id))
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                     Button(role: .destructive) {

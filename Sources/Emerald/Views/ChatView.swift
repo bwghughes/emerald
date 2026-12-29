@@ -37,7 +37,12 @@ struct ChatView: View {
                 let visibleMessages = conversation.messages.filter { $0.role == .user || $0.role == .assistant }
 
                 if visibleMessages.isEmpty {
-                    emptyStateView(conversation: conversation)
+                    ChatWelcomeView(bot: appState.activeBot) { prompt in
+                        appState.composerText = prompt
+                        appState.sendCurrentComposer()
+                    }
+                    .onAppear { installStarterHotkeyMonitor() }
+                    .onDisappear { removeStarterHotkeyMonitor() }
                 } else {
                     ScrollViewReader { proxy in
                         ScrollView {
@@ -53,8 +58,8 @@ struct ChatView: View {
                                     .frame(height: 8)
                                     .id(bottomAnchorID)
                             }
-                            .frame(maxWidth: 840)
-                            .padding(.horizontal, 24)
+                            .frame(maxWidth: 740)
+                            .padding(.horizontal, 20)
                             .padding(.top, 20)
                             .padding(.bottom, 12)
                             .frame(maxWidth: .infinity)
@@ -81,172 +86,11 @@ struct ChatView: View {
                 ContentUnavailableView("No Conversation Selected", systemImage: "bubble.left.and.bubble.right")
             }
 
-            // Composer docked cleanly at bottom
-            VStack(spacing: 0) {
-                ComposerView()
-                    .frame(maxWidth: 840)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 6)
-                    .padding(.bottom, 14)
-            }
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private func emptyStateView(conversation: Conversation) -> some View {
-        let bot = appState.activeBot
-        let profile = appState.effectiveProfile(for: conversation)
-        let model = appState.effectiveModel(for: conversation)
-        let toolsCount = appState.effectiveTools(for: conversation).count
-        let isBanking = bot.kind == .banking
-        let isMail = bot.kind == .mail
-        let needsStarlingToken = isBanking && !appState.hasStarlingToken(for: bot.id)
-        let authorizedGmail = appState.authorizedGmailAccounts(for: bot)
-        let needsGmailSetup = isMail && authorizedGmail.isEmpty
-
-        return ScrollView {
-            ZStack(alignment: .top) {
-                if appState.settings.enableMetalShaders {
-                    let auraMode: EmeraldShaderVisualMode = appState.activeRelayJobStatusText != nil
-                        ? .relaying
-                        : (appState.isGenerating ? .streaming : .idle)
-                    EmeraldAmbientAuraView(mode: auraMode, enabled: appState.settings.enableMetalShaders)
-                        .frame(maxWidth: 680)
-                        .frame(height: 260)
-                        .mask(
-                            RadialGradient(
-                                colors: [.white, .white.opacity(0.65), .clear],
-                                center: .center,
-                                startRadius: 20,
-                                endRadius: 300
-                            )
-                        )
-                        .allowsHitTesting(false)
-                }
-
-                VStack(spacing: 20) {
-                    Spacer(minLength: 40)
-
-                    EmeraldGemEmblemView(
-                        systemImage: bot.iconName,
-                        size: 62,
-                        isActive: appState.isGenerating || appState.activeRelayJobStatusText != nil,
-                        enabled: appState.settings.enableMetalShaders
-                    )
-
-                VStack(spacing: 6) {
-                    Text(isBanking ? "Emerald Banking" : (isMail ? "Emerald Mail" : bot.name))
-                        .font(.largeTitle.weight(.semibold))
-                    Text("\(profile.name) · \(model.replacingOccurrences(of: ".gguf", with: ""))")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    if isBanking {
-                        let space = bot.starlingSettings?.watchedSpaceName ?? "Monthly Bills"
-                        let payday = bot.starlingSettings?.paydayDay ?? 26
-                        Text("Starling Pot Watch · \(space) · Payday \(payday)th · \(toolsCount) MCP tool\(toolsCount == 1 ? "" : "s")")
-                            .font(.caption)
-                            .foregroundStyle(Color.emeraldAccent)
-                    } else if !authorizedGmail.isEmpty {
-                        let names = authorizedGmail.map(\.label).joined(separator: ", ")
-                        Text("Google Mail: \(names) · \(toolsCount) MCP tool\(toolsCount == 1 ? "" : "s") ready")
-                            .font(.caption)
-                            .foregroundStyle(Color.emeraldAccent)
-                    } else if toolsCount > 0 {
-                        Text("\(toolsCount) MCP tool\(toolsCount == 1 ? "" : "s") ready")
-                            .font(.caption)
-                            .foregroundStyle(Color.emeraldAccent)
-                    }
-                }
-
-                if needsGmailSetup {
-                    HStack(spacing: 12) {
-                        Image(systemName: "envelope.badge.fill")
-                            .font(.title3)
-                            .foregroundStyle(.orange)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Connect Personal & Google Workspace Gmail")
-                                .font(.callout.weight(.semibold))
-                            Text("Add your Google accounts once in Settings → Email (Gmail), then share them across any Bot with per-bot permissions.")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Configure Gmail...") {
-                            appState.botSettingsSheetTargetID = bot.id
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color.emeraldAccent)
-                    }
-                    .padding(14)
-                    .frame(maxWidth: 560)
-                    .background(Color.orange.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.orange.opacity(0.3), lineWidth: 1)
-                    )
-                }
-
-                if needsStarlingToken {
-                    HStack(spacing: 12) {
-                        Image(systemName: "key.fill")
-                            .font(.title3)
-                            .foregroundStyle(.orange)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Connect your Starling Bank account")
-                                .font(.callout.weight(.semibold))
-                            Text("Add your read-only Personal Access Token in Banking Bot Settings (stored device-only in macOS Keychain).")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Button("Configure Token...") {
-                            appState.botSettingsSheetTargetID = bot.id
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(Color.emeraldAccent)
-                    }
-                    .padding(14)
-                    .frame(maxWidth: 560)
-                    .background(Color.orange.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(Color.orange.opacity(0.3), lineWidth: 1)
-                    )
-                }
-
-                let starters = bot.starterPrompts.isEmpty ? BotConfig.defaultGeneralBot().starterPrompts : bot.starterPrompts
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                    ForEach(Array(starters.enumerated()), id: \.element.id) { idx, starter in
-                        StarterCard(
-                            hotkeyNumber: idx < 9 ? idx + 1 : nil,
-                            icon: starter.icon,
-                            title: starter.title,
-                            prompt: starter.prompt
-                        )
-                    }
-                }
-                .frame(maxWidth: 560)
-                .padding(.top, 4)
-
-                if !starters.isEmpty {
-                    Text("Press 1–\(min(starters.count, 9)) (or ⌘1–⌘\(min(starters.count, 9))) to run a starter prompt")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                }
-
-                Spacer(minLength: 24)
-            }
-            .padding(.horizontal, 24)
-            .frame(maxWidth: .infinity)
-            }
-        }
-        .onAppear {
-            installStarterHotkeyMonitor()
-        }
-        .onDisappear {
-            removeStarterHotkeyMonitor()
+            ComposerView()
+                .frame(maxWidth: 740)
+                .padding(.horizontal, 20)
+                .padding(.top, 6)
+                .padding(.bottom, 20)
         }
     }
 
@@ -312,74 +156,6 @@ struct ChatView: View {
             }
         } else {
             proxy.scrollTo(bottomAnchorID, anchor: .bottom)
-        }
-    }
-}
-
-private struct StarterCard: View {
-    @Environment(AppState.self) private var appState
-    let hotkeyNumber: Int?
-    let icon: String
-    let title: String
-    let prompt: String
-
-    @State private var isHovering = false
-
-    var body: some View {
-        Button {
-            appState.composerText = prompt
-            appState.sendCurrentComposer()
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    Image(systemName: icon)
-                        .font(.caption)
-                        .foregroundStyle(Color.emeraldAccent)
-                    Text(title)
-                        .font(.callout.weight(.medium))
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    if let num = hotkeyNumber {
-                        Text("\(num)")
-                            .font(.caption2.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(isHovering ? Color.emeraldAccent : .secondary)
-                            .frame(width: 20, height: 20)
-                            .background(
-                                isHovering
-                                    ? Color.emeraldAccent.opacity(0.16)
-                                    : Color.primary.opacity(0.06)
-                            )
-                            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .strokeBorder(
-                                        isHovering ? Color.emeraldAccent.opacity(0.4) : Color.primary.opacity(0.14),
-                                        lineWidth: 1
-                                    )
-                            )
-                    }
-                }
-                Text(prompt)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(isHovering ? Color.emeraldAccent.opacity(0.06) : Color.primary.opacity(0.035))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(
-                        isHovering ? Color.emeraldAccent.opacity(0.32) : Color.primary.opacity(0.08),
-                        lineWidth: 1
-                    )
-            )
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering in
-            isHovering = hovering
         }
     }
 }

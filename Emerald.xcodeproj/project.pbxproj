@@ -63,6 +63,7 @@
 		CB6E084B1F6F2CCC86090E9D /* EmeraldApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EF2940FBC8731734CCC7C94 /* EmeraldApp.swift */; };
 		F3587FA2CC38C34F33FC2FFF /* ChatInspectorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8084738A0B90417EA2C958C /* ChatInspectorView.swift */; };
 		4CC05A9B14551489892AE4FC /* ChatView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A050D6DFBA8D775B7782E2EA /* ChatView.swift */; };
+		9DF628114F424281824E10AC /* ChatComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF043E244B44E0A83220B93 /* ChatComponents.swift */; };
 		3699168B7B1CA8FB47B1C7B4 /* ComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DCADE67154795E301A50D0F /* ComposerView.swift */; };
 		90A9188C7D41AC30FFBA6831 /* MainView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8EF9E3940278372393A4702 /* MainView.swift */; };
 		849F313E4E1ECCDF91713E76 /* MessageBubbleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 605A7EF2022E0CDBCC87A0DF /* MessageBubbleView.swift */; };
@@ -82,6 +83,7 @@
 		E12AF6A5CDF8D5D231AAE2C2 /* IOSBotsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED872FA33152C530B2A1BEF /* IOSBotsView.swift */; };
 		C54EEF692B63563B79FD6439 /* IOSChatDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9351ABF5DA0D35C27F080201 /* IOSChatDetailView.swift */; };
 		DDC203225376544D81B66351 /* IOSChatsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6430DFC1D1E5EE17F9683D4 /* IOSChatsListView.swift */; };
+		41334830E3DF4CC6A69D8D32 /* ChatComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF043E244B44E0A83220B93 /* ChatComponents.swift */; };
 		6D5DDB2591DA4F8C959CB417 /* IOSRootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F75AC36EF4A6C0ECAB2DFD5 /* IOSRootView.swift */; };
 		4442543019E988D1270FE8F9 /* IOSSchedulesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0175B2909F3ED7945A5B296B /* IOSSchedulesView.swift */; };
 		404A06D392FDBA93319C7CFB /* IOSSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B287158B2C1D6E799533641B /* IOSSettingsView.swift */; };
@@ -509,6 +511,7 @@
 		2EF2940FBC8731734CCC7C94 /* EmeraldApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "EmeraldApp.swift"; path = "Sources/Emerald/EmeraldApp.swift"; sourceTree = SOURCE_ROOT; };
 		B8084738A0B90417EA2C958C /* ChatInspectorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatInspectorView.swift"; path = "Sources/Emerald/Views/ChatInspectorView.swift"; sourceTree = SOURCE_ROOT; };
 		A050D6DFBA8D775B7782E2EA /* ChatView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatView.swift"; path = "Sources/Emerald/Views/ChatView.swift"; sourceTree = SOURCE_ROOT; };
+		ACF043E244B44E0A83220B93 /* ChatComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ChatComponents.swift"; path = "Sources/Emerald/Views/ChatComponents.swift"; sourceTree = SOURCE_ROOT; };
 		7DCADE67154795E301A50D0F /* ComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "ComposerView.swift"; path = "Sources/Emerald/Views/ComposerView.swift"; sourceTree = SOURCE_ROOT; };
 		A8EF9E3940278372393A4702 /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MainView.swift"; path = "Sources/Emerald/Views/MainView.swift"; sourceTree = SOURCE_ROOT; };
 		605A7EF2022E0CDBCC87A0DF /* MessageBubbleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "MessageBubbleView.swift"; path = "Sources/Emerald/Views/MessageBubbleView.swift"; sourceTree = SOURCE_ROOT; };
@@ -915,6 +918,7 @@
 				2EF2940FBC8731734CCC7C94 /* EmeraldApp.swift */,
 				B8084738A0B90417EA2C958C /* ChatInspectorView.swift */,
 				A050D6DFBA8D775B7782E2EA /* ChatView.swift */,
+				ACF043E244B44E0A83220B93 /* ChatComponents.swift */,
 				7DCADE67154795E301A50D0F /* ComposerView.swift */,
 				A8EF9E3940278372393A4702 /* MainView.swift */,
 				605A7EF2022E0CDBCC87A0DF /* MessageBubbleView.swift */,
@@ -1443,6 +1447,7 @@
 				CB6E084B1F6F2CCC86090E9D /* EmeraldApp.swift in Sources */,
 				F3587FA2CC38C34F33FC2FFF /* ChatInspectorView.swift in Sources */,
 				4CC05A9B14551489892AE4FC /* ChatView.swift in Sources */,
+				9DF628114F424281824E10AC /* ChatComponents.swift in Sources */,
 				3699168B7B1CA8FB47B1C7B4 /* ComposerView.swift in Sources */,
 				90A9188C7D41AC30FFBA6831 /* MainView.swift in Sources */,
 				849F313E4E1ECCDF91713E76 /* MessageBubbleView.swift in Sources */,
@@ -1469,6 +1474,7 @@
 				E12AF6A5CDF8D5D231AAE2C2 /* IOSBotsView.swift in Sources */,
 				C54EEF692B63563B79FD6439 /* IOSChatDetailView.swift in Sources */,
 				DDC203225376544D81B66351 /* IOSChatsListView.swift in Sources */,
+				41334830E3DF4CC6A69D8D32 /* ChatComponents.swift in Sources */,
 				6D5DDB2591DA4F8C959CB417 /* IOSRootView.swift in Sources */,
 				4442543019E988D1270FE8F9 /* IOSSchedulesView.swift in Sources */,
 				404A06D392FDBA93319C7CFB /* IOSSettingsView.swift in Sources */,

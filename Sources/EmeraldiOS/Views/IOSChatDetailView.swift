@@ -35,6 +35,7 @@ struct IOSChatDetailView: View {
         }
         .navigationTitle(conversation?.title ?? "Chat")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 endpointModelMenu
@@ -138,17 +139,6 @@ struct IOSChatDetailView: View {
                 .padding(.vertical, 9)
                 .background(Color.emeraldAccent.opacity(0.09))
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .emeraldLiquidSheen(
-                    cornerRadius: 12,
-                    intensity: 0.36,
-                    enabled: appState.settings.enableMetalShaders
-                )
-                .emeraldIridescentBorder(
-                    cornerRadius: 12,
-                    lineWidth: 1.25,
-                    isActive: true,
-                    enabled: appState.settings.enableMetalShaders
-                )
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 Divider()
@@ -178,8 +168,12 @@ struct IOSChatDetailView: View {
             }
 
             if visibleMessages.isEmpty {
-                emptyBotStateView(for: conversation)
-                    .scrollDismissesKeyboard(.interactively)
+                ChatWelcomeView(bot: appState.bot(for: conversation)) { prompt in
+                    sendHapticTrigger += 1
+                    appState.composerText = prompt
+                    appState.sendCurrentComposer()
+                }
+                .scrollDismissesKeyboard(.interactively)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
@@ -202,7 +196,7 @@ struct IOSChatDetailView: View {
                         .padding(.horizontal, 16)
                         .padding(.top, 14)
                         .padding(.bottom, 12)
-                        .frame(maxWidth: 820)
+                        .frame(maxWidth: 780)
                         .frame(maxWidth: .infinity)
                     }
                     .scrollDismissesKeyboard(.interactively)
@@ -240,6 +234,9 @@ struct IOSChatDetailView: View {
         let isMacMiniRelay = appState.settings.syncConfig.hostRelayMode == .remoteClient
 
         return Menu {
+            if !shortModel.isEmpty {
+                Text(shortModel)
+            }
             if appState.settings.syncConfig.isEnabled {
                 Section("Execution Mode") {
                     Button {
@@ -307,35 +304,15 @@ struct IOSChatDetailView: View {
                 Label("Refresh Models", systemImage: "arrow.triangle.2.circlepath")
             }
         } label: {
-            if isMacMiniRelay {
-                HStack(spacing: 5) {
-                    Image(systemName: "desktopcomputer")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Color.emeraldAccent)
-                    Text("Mac mini Relay")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.emeraldAccent)
-                        .lineLimit(1)
+            Image(systemName: isMacMiniRelay ? "desktopcomputer" : "cpu")
+                .overlay(alignment: .topTrailing) {
+                    if !isMacMiniRelay {
+                        Circle()
+                            .fill(telemetryDotColor)
+                            .frame(width: 7, height: 7)
+                            .offset(x: 3, y: -3)
+                    }
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(Color.emeraldAccent.opacity(0.14))
-                .clipShape(Capsule())
-            } else {
-                HStack(spacing: 5) {
-                    Circle()
-                        .fill(telemetryDotColor)
-                        .frame(width: 7, height: 7)
-                    Text(shortModel)
-                        .font(.caption.weight(.medium))
-                        .lineLimit(1)
-                        .frame(maxWidth: 130)
-                }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(Color(uiColor: .secondarySystemFill))
-                .clipShape(Capsule())
-            }
         }
         .accessibilityLabel(isMacMiniRelay ? "Mac mini Relay active" : "Model selector, \(shortModel)")
     }
@@ -351,189 +328,7 @@ struct IOSChatDetailView: View {
         }
     }
 
-    // MARK: - Bot Empty State with Adaptive Starter Prompt Cards
-
-    private func emptyBotStateView(for conversation: Conversation) -> some View {
-        let bot = appState.bot(for: conversation)
-        let profile = appState.effectiveProfile(for: conversation)
-        let model = appState.effectiveModel(for: conversation).replacingOccurrences(of: ".gguf", with: "")
-        let toolsCount = appState.effectiveTools(for: conversation).count
-        let isBanking = bot.kind == .banking
-        let isMail = bot.kind == .mail
-        let needsStarlingToken = isBanking && !appState.hasStarlingToken(for: bot.id)
-        let authorizedGmail = appState.authorizedGmailAccounts(for: bot)
-        let needsGmailSetup = isMail && authorizedGmail.isEmpty
-        let starters = bot.starterPrompts.isEmpty ? BotConfig.defaultGeneralBot().starterPrompts : bot.starterPrompts
-
-        let isActiveWork = appState.isGenerating || appState.activeRelayJobStatusText != nil
-        let auraMode: EmeraldShaderVisualMode = {
-            if appState.activeRelayJobStatusText != nil { return .relaying }
-            if appState.isGenerating { return .streaming }
-            return .idle
-        }()
-
-        return ScrollView {
-            VStack(spacing: 18) {
-                ZStack {
-                    EmeraldAmbientAuraView(
-                        mode: auraMode,
-                        enabled: appState.settings.enableMetalShaders
-                    )
-                    .frame(height: 185)
-                    .mask(
-                        RadialGradient(
-                            colors: [.black, .black.opacity(0.55), .clear],
-                            center: .center,
-                            startRadius: 18,
-                            endRadius: 160
-                        )
-                    )
-
-                    VStack(spacing: 14) {
-                        EmeraldGemEmblemView(
-                            systemImage: bot.iconName,
-                            size: 62,
-                            isActive: isActiveWork,
-                            enabled: appState.settings.enableMetalShaders
-                        )
-
-                        VStack(spacing: 5) {
-                            Text(isBanking ? "Emerald Banking" : (isMail ? "Emerald Mail" : bot.name))
-                                .font(.title2.weight(.bold))
-                                .multilineTextAlignment(.center)
-
-                            Text("\(profile.name) · \(model)")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                                .multilineTextAlignment(.center)
-
-                            if isBanking {
-                                let space = bot.starlingSettings?.watchedSpaceName ?? "Monthly Bills"
-                                let payday = bot.starlingSettings?.paydayDay ?? 26
-                                Text("Pot Watch · \(space) · Payday \(payday)th")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(Color.emeraldAccent)
-                            } else if !authorizedGmail.isEmpty {
-                                let names = authorizedGmail.map(\.label).joined(separator: ", ")
-                                Text("Gmail: \(names) · \(toolsCount) tool\(toolsCount == 1 ? "" : "s")")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(Color.emeraldAccent)
-                            } else if toolsCount > 0 {
-                                Text("\(toolsCount) MCP tool\(toolsCount == 1 ? "" : "s") ready")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(Color.emeraldAccent)
-                            }
-                        }
-                    }
-                    .padding(.top, 16)
-                }
-
-                if needsStarlingToken {
-                    setupNoticeCard(
-                        icon: "key.fill",
-                        title: "Connect Starling Bank",
-                        message: "Add a read-only Personal Access Token in Banking Bot settings. Stored device-only in iOS Keychain.",
-                        buttonTitle: "Configure Token"
-                    ) {
-                        appState.botSettingsSheetTargetID = bot.id
-                    }
-                }
-
-                if needsGmailSetup {
-                    setupNoticeCard(
-                        icon: "envelope.badge.fill",
-                        title: "Gmail Accounts Not Signed In",
-                        message: "Personal & Workspace Gmail accounts sync from macOS; configure per-bot access or remote HTTP MCP tools in Settings.",
-                        buttonTitle: "Bot Settings"
-                    ) {
-                        appState.botSettingsSheetTargetID = bot.id
-                    }
-                }
-
-                LazyVGrid(
-                    columns: [GridItem(.adaptive(minimum: 155), spacing: 10)],
-                    spacing: 10
-                ) {
-                    ForEach(starters) { starter in
-                        Button {
-                            sendHapticTrigger += 1
-                            appState.composerText = starter.prompt
-                            appState.sendCurrentComposer()
-                        } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 6) {
-                                    Image(systemName: starter.icon)
-                                        .font(.subheadline)
-                                        .foregroundStyle(Color.emeraldAccent)
-                                    Text(starter.title)
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(.primary)
-                                        .multilineTextAlignment(.leading)
-                                        .lineLimit(2)
-                                }
-                                Text(starter.prompt)
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .multilineTextAlignment(.leading)
-                                    .lineLimit(3)
-                            }
-                            .padding(12)
-                            .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
-                            .background(Color.emeraldCardBackground)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-                            )
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.top, 4)
-            }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 24)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity)
-        }
-    }
-
-    private func setupNoticeCard(
-        icon: String,
-        title: String,
-        message: String,
-        buttonTitle: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: icon)
-                    .font(.title3)
-                    .foregroundStyle(.orange)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.subheadline.weight(.semibold))
-                    Text(message)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            Button(buttonTitle, action: action)
-                .buttonStyle(.borderedProminent)
-                .tint(Color.emeraldAccent)
-                .frame(minHeight: 44)
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.orange.opacity(0.28), lineWidth: 1)
-        )
-    }
-
-    // MARK: - Native Bottom Composer (.ultraThinMaterial)
+    // MARK: - Composer
 
     private func composerBar(for conversation: Conversation) -> some View {
         @Bindable var state = appState
@@ -542,88 +337,72 @@ struct IOSChatDetailView: View {
         let disabledServers = conversation.disabledMCPServers
         let mcpCount = appState.mcpManager.activeResources(excluding: disabledServers).count
             + appState.mcpManager.activePrompts(excluding: disabledServers).count
-        let shortModel = appState.effectiveModel(for: conversation).replacingOccurrences(of: ".gguf", with: "")
 
-        return VStack(spacing: 0) {
-            Divider()
-
-            VStack(alignment: .leading, spacing: 8) {
-                if !appState.draftAttachments.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(appState.draftAttachments) { att in
-                                HStack(spacing: 6) {
-                                    Image(systemName: att.kind == .mcpResource ? "cube.transparent" : "doc.text")
+        return VStack(alignment: .leading, spacing: 8) {
+            if !appState.draftAttachments.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(appState.draftAttachments) { att in
+                            HStack(spacing: 6) {
+                                Image(systemName: att.kind == .mcpResource ? "cube.transparent" : "doc.text")
+                                    .font(.caption)
+                                    .foregroundStyle(Color.emeraldAccent)
+                                Text(att.name)
+                                    .font(.caption.weight(.medium))
+                                    .lineLimit(1)
+                                Button {
+                                    appState.removeDraftAttachment(id: att.id)
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
                                         .font(.caption)
-                                        .foregroundStyle(Color.emeraldAccent)
-                                    Text(att.name)
-                                        .font(.caption.weight(.medium))
-                                        .lineLimit(1)
-                                    Button {
-                                        appState.removeDraftAttachment(id: att.id)
-                                    } label: {
-                                        Image(systemName: "xmark.circle.fill")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Remove \(att.name)")
+                                        .foregroundStyle(.secondary)
                                 }
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                .background(Color(uiColor: .secondarySystemFill))
-                                .clipShape(Capsule())
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Remove \(att.name)")
                             }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color(uiColor: .secondarySystemFill))
+                            .clipShape(Capsule())
                         }
-                        .padding(.horizontal, 12)
                     }
-                    .padding(.top, 8)
+                    .padding(.horizontal, 12)
                 }
+                .padding(.top, 8)
+            }
 
-                HStack(alignment: .bottom, spacing: 8) {
-                    // Attachment & MCP menu (44pt tap target)
-                    Menu {
-                        Button {
-                            showFileImporter = true
-                        } label: {
-                            Label("Attach Text or Code File", systemImage: "paperclip")
-                        }
-
-                        Button {
-                            showMCPSheet = true
-                        } label: {
-                            Label(
-                                mcpCount > 0 ? "MCP Resources & Prompts (\(mcpCount))" : "MCP Resources & Prompts",
-                                systemImage: "cube.transparent"
-                            )
-                        }
+            HStack(alignment: .bottom, spacing: 8) {
+                // Attachment & MCP menu (44pt tap target)
+                Menu {
+                    Button {
+                        showFileImporter = true
                     } label: {
-                        Image(systemName: "plus.circle.fill")
-                            .font(.system(size: 26))
-                            .foregroundStyle(.secondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
+                        Label("Attach Text or Code File", systemImage: "paperclip")
                     }
-                    .accessibilityLabel("Add attachment or MCP prompt")
 
-                    // Expanding multi-line TextField (1–5 lines)
-                    TextField("Message \(shortModel)...", text: $state.composerText, axis: .vertical)
+                    Button {
+                        showMCPSheet = true
+                    } label: {
+                        Label(
+                            mcpCount > 0 ? "MCP Resources & Prompts (\(mcpCount))" : "MCP Resources & Prompts",
+                            systemImage: "cube.transparent"
+                        )
+                    }
+                } label: {
+                    Image(systemName: "plus.circle.fill")
+                        .font(.system(size: 26))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Add attachment or MCP prompt")
+
+                HStack(alignment: .bottom, spacing: 0) {
+                    TextField("Message \(appState.bot(for: conversation).name)", text: $state.composerText, axis: .vertical)
                         .lineLimit(1...5)
                         .textFieldStyle(.plain)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(Color(uiColor: .secondarySystemBackground))
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                                .strokeBorder(Color.primary.opacity(0.1), lineWidth: 1)
-                        )
-                        .emeraldIridescentBorder(
-                            cornerRadius: 22,
-                            lineWidth: 1.75,
-                            isActive: appState.isGenerating || appState.activeRelayJobStatusText != nil,
-                            enabled: appState.settings.enableMetalShaders
-                        )
+                        .padding(.leading, 16)
+                        .padding(.vertical, 11)
 
                     // Send / Stop tactile button (44pt tap target)
                     if appState.isGenerating {
@@ -657,13 +436,20 @@ struct IOSChatDetailView: View {
                         .sensoryFeedback(.impact(flexibility: .soft), trigger: sendHapticTrigger)
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 8)
+                .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 23))
+                .emeraldIridescentBorder(
+                    cornerRadius: 23,
+                    lineWidth: 1.25,
+                    isActive: appState.isGenerating || appState.activeRelayJobStatusText != nil
+                )
             }
-            .frame(maxWidth: 820)
-            .frame(maxWidth: .infinity)
+            .padding(.leading, 6)
+            .padding(.trailing, 14)
+            .padding(.vertical, 8)
         }
-        .background(.ultraThinMaterial)
+        .frame(maxWidth: 780)
+        .frame(maxWidth: .infinity)
+        .background(.regularMaterial)
     }
 
     private func scrollToBottom(proxy: ScrollViewProxy, animated: Bool) {
@@ -722,18 +508,7 @@ private struct IOSMessageRow: View {
                 }
 
                 if !message.content.isEmpty {
-                    Text(message.content)
-                        .font(.body)
-                        .lineSpacing(3)
-                        .textSelection(.enabled)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(Color.emeraldAccent.opacity(0.16))
-                        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .strokeBorder(Color.emeraldAccent.opacity(0.28), lineWidth: 1)
-                        )
+                    UserMessageBubble(content: message.content)
                         .contextMenu {
                             Button {
                                 EmeraldClipboard.copy(message.content)
@@ -756,15 +531,11 @@ private struct IOSMessageRow: View {
 
     private var assistantBlock: some View {
         HStack(alignment: .top, spacing: 10) {
-            ZStack {
-                Circle()
-                    .fill(Color.emeraldAccent.opacity(0.15))
-                    .frame(width: 28, height: 28)
-                Image(systemName: "diamond.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.emeraldAccent)
-            }
-            .padding(.top, 2)
+            Image(systemName: appState.activeBot.iconName)
+                .font(.body)
+                .foregroundStyle(Color.emeraldAccent)
+                .frame(width: 20)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 10) {
                 if appState.settings.showThinkingBlocks && !message.reasoning.isEmpty {

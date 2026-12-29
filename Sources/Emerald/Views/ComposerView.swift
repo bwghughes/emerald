@@ -7,7 +7,6 @@ import EmeraldCore
 
 struct PromptTextView: NSViewRepresentable {
     @Binding var text: String
-    var placeholder: String
     var onSubmit: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -48,6 +47,22 @@ struct PromptTextView: NSViewRepresentable {
         if textView.string != text {
             textView.string = text
         }
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width.isFinite,
+              let editor = nsView.documentView as? NSTextView, let font = editor.font else { return nil }
+        let inset = editor.textContainerInset
+        let padding = editor.textContainer?.lineFragmentPadding ?? 0
+        let lineWidth = max(1, width - 2 * (inset.width + padding))
+        // Include a final empty line when the draft ends with a newline.
+        let draft = text.hasSuffix("\n") ? text + " " : text
+        let bounds = (draft as NSString).boundingRect(
+            with: NSSize(width: lineWidth, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: [.font: font]
+        )
+        return CGSize(width: width, height: min(150, max(36, ceil(bounds.height) + 2 * inset.height)))
     }
 
     final class Coordinator: NSObject, NSTextViewDelegate {
@@ -135,34 +150,35 @@ struct ComposerView: View {
             // Text input area
             ZStack(alignment: .topLeading) {
                 if appState.composerText.isEmpty {
-                    Text("Message \(shortModelName)... (Enter to send, Shift+Enter for newline)")
+                    Text("Message \(appState.activeBot.name)")
                         .font(.body)
-                        .foregroundStyle(.tertiary)
-                        .padding(.horizontal, 8)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 7)
                         .allowsHitTesting(false)
                 }
 
                 PromptTextView(
                     text: $state.composerText,
-                    placeholder: "Message...",
                     onSubmit: {
                         appState.sendCurrentComposer()
                     }
                 )
-                .frame(minHeight: 42, maxHeight: 150)
+                .accessibilityLabel("Message")
+                .help("Return to send, Shift-Return for a new line")
             }
 
             // Bottom Action Bar
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 // Local File Attachment button
                 Button {
                     pickLocalFiles()
                 } label: {
                     Image(systemName: "paperclip")
-                        .font(.callout)
+                        .font(.body)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
                 .help("Attach local text or code files")
 
                 // MCP Resources Picker
@@ -176,9 +192,10 @@ struct ComposerView: View {
                                 .font(.caption2.monospacedDigit())
                         }
                     }
-                    .font(.callout)
+                    .font(.body)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
                 .help("Attach MCP Resource")
                 .popover(isPresented: $showResourcesPopover, arrowEdge: .top) {
                     MCPResourcesPopover(resources: activeResources) { resource in
@@ -200,9 +217,10 @@ struct ComposerView: View {
                                 .font(.caption2.monospacedDigit())
                         }
                     }
-                    .font(.callout)
+                    .font(.body)
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
                 .help("Insert MCP Prompt")
                 .popover(isPresented: $showPromptsPopover, arrowEdge: .top) {
                     MCPPromptsPopover(prompts: activePrompts) { prompt in
@@ -221,19 +239,12 @@ struct ComposerView: View {
                 Button {
                     showToolsPopover.toggle()
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "wrench.and.screwdriver")
-                            .font(.caption)
-                        Text(activeTools.isEmpty ? "No MCP tools" : "\(activeTools.count) MCP tool\(activeTools.count == 1 ? "" : "s")")
-                            .font(.caption)
-                    }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(activeTools.isEmpty ? Color.primary.opacity(0.05) : Color.emeraldAccent.opacity(0.14))
-                    .foregroundStyle(activeTools.isEmpty ? Color.secondary : Color.emeraldAccent)
-                    .clipShape(Capsule())
+                    Label(activeTools.isEmpty ? "Tools" : "Tools (\(activeTools.count))", systemImage: "wrench.and.screwdriver")
+                        .font(.callout)
                 }
                 .buttonStyle(.plain)
+                .foregroundStyle(.secondary)
+                .help("Manage MCP tools")
                 .popover(isPresented: $showToolsPopover, arrowEdge: .top) {
                     MCPQuickTogglePopover()
                 }
@@ -245,7 +256,7 @@ struct ComposerView: View {
                         appState.stopGeneration()
                     } label: {
                         Image(systemName: "stop.circle.fill")
-                            .font(.title2)
+                            .font(.system(size: 27))
                             .foregroundStyle(.red)
                     }
                     .buttonStyle(.plain)
@@ -257,32 +268,33 @@ struct ComposerView: View {
                         appState.sendCurrentComposer()
                     } label: {
                         Image(systemName: "arrow.up.circle.fill")
-                            .font(.title2)
+                            .font(.system(size: 27))
                             .foregroundStyle(canSend ? Color.emeraldAccent : Color.secondary.opacity(0.4))
                     }
                     .buttonStyle(.plain)
                     .disabled(!canSend)
-                    .help("Send message (Enter)")
+                    .help("Send message (Return)")
                 }
             }
+            .padding(.leading, 8)
         }
-        .padding(12)
-        .background(.regularMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(10)
+        .background(Color(nsColor: .controlBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(
                     isDropTargeted ? Color.emeraldAccent : Color.primary.opacity(0.12),
-                    lineWidth: isDropTargeted ? 2 : 1
+                    lineWidth: isDropTargeted ? 2 : 0.75
                 )
         )
         .emeraldIridescentBorder(
-            cornerRadius: 14,
-            lineWidth: 1.75,
+            cornerRadius: 20,
+            lineWidth: 1.25,
             isActive: appState.isGenerating || appState.activeRelayJobStatusText != nil,
             enabled: appState.settings.enableMetalShaders
         )
-        .shadow(color: Color.black.opacity(0.06), radius: 8, y: 2)
+        .shadow(color: Color.black.opacity(0.06), radius: 10, y: 3)
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             for provider in providers {
                 _ = provider.loadObject(ofClass: URL.self) { url, _ in
@@ -301,11 +313,6 @@ struct ComposerView: View {
                 }
             }
         }
-    }
-
-    private var shortModelName: String {
-        let m = appState.effectiveModel(for: appState.selectedConversation)
-        return m.replacingOccurrences(of: ".gguf", with: "")
     }
 
     private func pickLocalFiles() {

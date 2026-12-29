@@ -60,11 +60,9 @@ struct GeneralSettingsView: View {
     @Environment(AppState.self) private var appState
 
     var body: some View {
-        @Bindable var state = appState
-
         Form {
             Section("Chat Display") {
-                Toggle("Show collapsible Thinking blocks for reasoning tokens", isOn: Binding(
+                Toggle("Show reasoning in chat", isOn: Binding(
                     get: { appState.settings.showThinkingBlocks },
                     set: {
                         appState.settings.showThinkingBlocks = $0
@@ -72,7 +70,7 @@ struct GeneralSettingsView: View {
                     }
                 ))
 
-                Toggle("Expand Thinking blocks by default", isOn: Binding(
+                Toggle("Expand reasoning by default", isOn: Binding(
                     get: { appState.settings.expandThinkingByDefault },
                     set: {
                         appState.settings.expandThinkingByDefault = $0
@@ -82,21 +80,21 @@ struct GeneralSettingsView: View {
                 .disabled(!appState.settings.showThinkingBlocks)
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Toggle("Enable Metal GPU shaders & visual effects", isOn: Binding(
+                    Toggle("Use Metal visual effects", isOn: Binding(
                         get: { appState.settings.enableMetalShaders },
                         set: {
                             appState.settings.enableMetalShaders = $0
                             appState.saveSettings()
                         }
                     ))
-                    Text("macOS Reduce Motion accessibility settings are always respected.")
+                    Text("Animations follow the Reduce Motion setting in System Settings.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
 
             Section("Live Telemetry") {
-                Toggle("Show live server status pill in toolbar", isOn: Binding(
+                Toggle("Show server status in the toolbar", isOn: Binding(
                     get: { appState.settings.showServerStatusPill },
                     set: {
                         appState.settings.showServerStatusPill = $0
